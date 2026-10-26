@@ -38,6 +38,8 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Progress } from '@/components/ui/progress';
 import { gradeQuiz, readProgress } from '@/lib/quiz';
 import { matchesQuestion } from '@/lib/search';
+import './blog-reading.css';
+import { readingMinutes, codePresentation } from '@/lib/blog-reading.mjs';
 import { QuickRevision } from './quick-revision';
 import { exerciseRevision } from '@/lib/revision.mjs';
 import { lessonQuiz } from '@/lib/learning.mjs';
@@ -148,6 +150,12 @@ type Lesson = {
 };
 type BlogLink = { label: string; url: string };
 type BlogSection = {
+  id: string;
+  summary: string;
+  codePreview?: string;
+  codeLabel?: string;
+  codeNote?: string;
+  callout?: { label: string; text: string };
   heading: string;
   paragraphs: string[];
   markdown?: string;
@@ -165,6 +173,7 @@ type Blog = {
   author: string;
   excerpt: string;
   repository?: string;
+  takeaways: string[];
   sections: BlogSection[];
 };
 
@@ -713,132 +722,99 @@ function StudyIndexes({
   );
 }
 
-function BlogsPage({
-  blogs,
-  selectedId,
-}: {
-  blogs: Blog[];
-  selectedId?: string;
+function ScrollableBlogCode({ label, code }: { label: string; code: string }) {
+  // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard focus allows horizontal scrolling of long source lines.
+  return <pre tabIndex={0} aria-label={label}><code>{code}</code></pre>;
+}
+
+function BlogCode({ code, preview, label = 'Code example', note }: {
+  code: string; preview?: string; label?: string; note?: string;
+}) {
+  const shown = codePresentation(code, preview);
+  return <figure className="blog-code-sample">
+    <figcaption>{label}{shown.collapsible && <span>Excerpt · expand for the complete example</span>}</figcaption>
+    <ScrollableBlogCode label={`${label}${shown.collapsible ? ' excerpt' : ''}`} code={shown.preview} />
+    {shown.collapsible && <details className="blog-full-code">
+      <summary>Show complete example · {shown.full.split('\n').length} lines</summary>
+      <ScrollableBlogCode label={`${label} complete example`} code={shown.full} />
+    </details>}
+    {note && <p className="blog-code-note"><strong>What to check:</strong> {note}</p>}
+  </figure>;
+}
+
+function BlogsPage({ blogs, selectedId, sectionId }: {
+  blogs: Blog[]; selectedId?: string; sectionId?: string;
 }) {
   const topics = [...new Set(blogs.map((blog) => blog.topic))];
   const selected = blogs.find((blog) => blog.id === selectedId);
-  return (
-    <article className="blogs-page" id="blogs">
-      <section className="blogs-intro">
+  const next = selected && blogs.find((blog) => blog.id !== selected.id && blog.topic === selected.topic);
+  useEffect(() => {
+    if (!selected) return;
+    const targetId = selected.sections.some((section) => section.id === sectionId)
+      ? `blogs/${selected.id}/${sectionId}` : 'blog-title';
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(targetId);
+      target?.focus({ preventScroll: true });
+      const scrollTarget = targetId === 'blog-title' ? target?.closest('article') : target;
+      scrollTarget?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selected, sectionId]);
+  return <div className="blogs-page" id="blogs">
+    {!selected ? <>
+      <header className="blogs-intro">
         <span className="eyebrow">IBM i FIELD NOTES</span>
-        <h2>Blogs for building and modernising on IBM i.</h2>
-        <p>
-          Practical articles organised by topic, with examples and links to the
-          original projects and documentation. Start with AI on IBM i and return
-          as the library grows.
-        </p>
+        <h1>Blogs for building and modernising on IBM i.</h1>
+        <p>Practical walkthroughs, useful examples and lessons from real projects.</p>
         <div className="blog-topic-tabs" aria-label="Blog topics">
-          {topics.map((topic) => (
-            <a className="chosen" key={topic} href="#blogs">
-              {topic}
-            </a>
-          ))}
+          {topics.map((topic) => <a className="chosen" key={topic} href="#blogs">{topic}</a>)}
         </div>
+      </header>
+      <section className="blog-grid" aria-label="Blog articles">
+        {blogs.map((blog) => <article className="blog-card" key={blog.id}>
+          <span className="eyebrow">{blog.topic}</span>
+          <h2>{blog.title}</h2><p>{blog.excerpt}</p>
+          <div className="blog-card-meta"><span>{blog.publishedAt}</span><span>About {readingMinutes(blog)} min read</span></div>
+          <a className="primary" href={`#blogs/${blog.id}`}>Read article <ArrowRight size={15} aria-hidden="true" /></a>
+        </article>)}
       </section>
-      {!selected ? (
-        <section className="blog-grid" aria-label="Blog articles">
-          {blogs.map((blog) => (
-            <article className="blog-card" key={blog.id}>
-              <span className="eyebrow">{blog.topic}</span>
-              <h3>{blog.title}</h3>
-              <p>{blog.excerpt}</p>
-              <div className="blog-card-meta">
-                <span>{blog.publishedAt}</span>
-                <span>{blog.sections.length} sections</span>
-              </div>
-              <a className="primary" href={`#blogs/${blog.id}`}>
-                Read article <ArrowRight size={15} />
-              </a>
-            </article>
-          ))}
-        </section>
-      ) : (
-        <article className="blog-article">
-          <a className="lab-back" href="#blogs">
-            ← All blogs
-          </a>
-          <div className="blog-article-head">
-            <span className="eyebrow">{selected.topic}</span>
-            <h2>{selected.title}</h2>
-            <p>{selected.excerpt}</p>
-            <span className="small">
-              {selected.author} · {selected.publishedAt}
-            </span>
-          </div>
-          {selected.sections.map((section) => (
-            <section className="blog-section" key={section.heading}>
-              <h3>{section.heading}</h3>
-              {section.paragraphs.map((paragraph) => (
-                <p key={paragraph}>
-                  <MarkdownInline text={paragraph} />
-                </p>
-              ))}
-              {section.markdown && <MarkdownBlock source={section.markdown} />}
-              {section.bullets && (
-                <ul>
-                  {section.bullets.map((bullet) => (
-                    <li key={bullet}>{bullet}</li>
-                  ))}
-                </ul>
-              )}
-              {section.flow && (
-                <div className="blog-flow" aria-label="Request flow">
-                  {section.flow.map((step, index) => (
-                    <div className="blog-flow-step" key={step}>
-                      <span>{step}</span>
-                      {index < (section.flow?.length || 0) - 1 && (
-                        <b aria-hidden="true">↓</b>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-              {section.code && (
-                <pre className="blog-code">
-                  <code>{section.code}</code>
-                </pre>
-              )}
-              {section.hinglish && (
-                <details className="blog-hinglish">
-                  <summary>Hinglish explanation</summary>
-                  <p>
-                    <MarkdownInline text={section.hinglish} />
-                  </p>
-                </details>
-              )}
-              {section.links && (
-                <div className="blog-links">
-                  {section.links.map((link) => (
-                    <a
-                      key={link.url}
-                      href={link.url}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {link.label} ↗
-                    </a>
-                  ))}
-                </div>
-              )}
-            </section>
-          ))}
-          <QuickRevision pageId={`blogs/${selected.id}`} />
-          <aside className="notice blog-disclaimer">
-            This is an independent learning article. Verify commands, release
-            behaviour, security settings, and product support against current
-            IBM documentation and your own IBM i environment before taking
-            action. The author and this site are not responsible for changes,
-            outages, or results from applying the examples.
-          </aside>
-        </article>
-      )}
-    </article>
-  );
+    </> : <article className="blog-article blog-reader" key={selected.id}>
+      <a className="lab-back" href="#blogs">← All blogs</a>
+      <header className="blog-article-head">
+        <span className="eyebrow">{selected.topic}</span>
+        <h1 id="blog-title" tabIndex={-1}>{selected.title}</h1>
+        <p>{selected.excerpt}</p>
+        <div className="blog-reading-meta"><span>{selected.author}</span><time dateTime={selected.publishedAt}>{selected.publishedAt}</time><span>About {readingMinutes(selected)} min read</span></div>
+      </header>
+      <section className="blog-overview" aria-labelledby="blog-overview-title">
+        <h2 id="blog-overview-title">In 30 seconds</h2>
+        <ul>{selected.takeaways.map((point) => <li key={point}>{point}</li>)}</ul>
+      </section>
+      <details className="blog-contents">
+        <summary>Jump to a section <span>{selected.sections.length} short sections</span></summary>
+        <nav aria-label="Article sections"><ol>{selected.sections.map((section) => <li key={section.id}><a href={`#blogs/${selected.id}/${section.id}`}>{section.heading}</a></li>)}</ol></nav>
+      </details>
+      {selected.sections.map((section, index) => <section className="blog-section" key={section.id}>
+        <span className="blog-section-number">{String(index + 1).padStart(2, '0')}</span>
+        <h2 id={`blogs/${selected.id}/${section.id}`} tabIndex={-1}>{section.heading}</h2>
+        <p className="blog-section-summary">{section.summary}</p>
+        {section.paragraphs.map((paragraph) => <p key={paragraph}><MarkdownInline text={paragraph} /></p>)}
+        {section.markdown && <MarkdownBlock source={section.markdown} />}
+        {section.bullets && <ul>{section.bullets.map((bullet) => <li key={bullet}><MarkdownInline text={bullet} /></li>)}</ul>}
+        {section.flow && <ol className="blog-reading-flow" aria-label="How it works">{section.flow.map((step) => <li key={step}>{step}</li>)}</ol>}
+        {section.callout && <aside className="blog-callout"><strong>{section.callout.label}</strong><p>{section.callout.text}</p></aside>}
+        {section.code && <BlogCode code={section.code} preview={section.codePreview} label={section.codeLabel} note={section.codeNote} />}
+        {section.hinglish && <details className="blog-hinglish"><summary>Read this in Hinglish</summary><p><MarkdownInline text={section.hinglish} /></p></details>}
+        {section.links && <div className="blog-links" aria-label="Section references">{section.links.map((link) => <a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label} ↗</a>)}</div>}
+      </section>)}
+      <QuickRevision pageId={`blogs/${selected.id}`} />
+      <section className="blog-next" aria-label="Continue exploring">
+        {selected.repository && <a className="primary" href={selected.repository} target="_blank" rel="noreferrer">Explore the project on GitHub ↗</a>}
+        {next && <a className="blog-next-article" href={`#blogs/${next.id}`}><span>Read next</span><strong>{next.title} →</strong></a>}
+      </section>
+      <aside className="notice blog-disclaimer">This is an independent learning article. Verify commands, release behaviour, security settings, and product support against current IBM documentation and your own IBM i environment before taking action. The author and this site are not responsible for changes, outages, or results from applying the examples.</aside>
+    </article>}
+  </div>;
 }
 
 function LandingPage({
@@ -1393,7 +1369,7 @@ function StudyAppContent({
           <span className="edition">2026 EDITION</span>
         </header>
         <main id="main-content" tabIndex={-1}>
-          {mode !== 'Home' && (
+          {mode !== 'Home' && mode !== 'Blogs' && (
             <div
               className={`page-top ${selectedLabExercise ? 'lab-detail-top' : ''}`}
             >
@@ -1410,8 +1386,7 @@ function StudyAppContent({
                         ? 'Learn IBM i, one mental model at a time.'
                         : mode === 'Scenario workshop'
                           ? 'Think like the person on call.'
-                          : mode === 'Blogs'
-                            ? 'IBM i blogs and field notes.'
+
                             : mode === 'Code drills'
                               ? 'Read the code. Predict the outcome.'
                               : mode === 'SQL & files'
@@ -1427,8 +1402,7 @@ function StudyAppContent({
                         ? 'Short, plain-English lessons connect IBM i concepts to commands, code, production habits, and the deeper question bank.'
                         : mode === 'Scenario workshop'
                           ? 'File operations, SQL, jobs, and ILE: investigate a symptom, follow the right branch, and check your understanding.'
-                          : mode === 'Blogs'
-                            ? 'Practical field notes about IBM i development, integration, and modernisation, organised by topic.'
+
                             : mode === 'Code drills'
                               ? 'Complete the code and reason about boundary and failure cases. These drills grade your selected answer; they do not execute RPG or CL.'
                               : mode === 'SQL & files'
@@ -1443,8 +1417,7 @@ function StudyAppContent({
                     ? `${lessons.length} LESSONS`
                     : mode === 'Scenario workshop'
                       ? `${scenarios.length} CASE FILES`
-                      : mode === 'Blogs'
-                        ? `${(blogsData as Blog[]).length} ARTICLES`
+
                         : mode === 'Code drills'
                           ? `${challenges.length} DRILLS`
                           : mode === 'Code lab'
@@ -1457,7 +1430,7 @@ function StudyAppContent({
               </span>
             </div>
           )}
-          {mode !== 'Home' && !selectedLabExercise && (
+          {mode !== 'Home' && mode !== 'Blogs' && !selectedLabExercise && (
             <div className="stats">
               <div>
                 <strong>{allQuestions}</strong>
@@ -1498,6 +1471,7 @@ function StudyAppContent({
             <BlogsPage
               blogs={blogsData as Blog[]}
               selectedId={hash.split('/')[1]}
+              sectionId={hash.split('/')[2]}
             />
           ) : mode === 'Question index' ? (
             <>

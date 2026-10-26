@@ -14,13 +14,16 @@
           "An IBM i developer may know how to inspect a library, program, file, or job, but a chat model cannot see the current state of that partition on its own. MCP4i was started while learning the Model Context Protocol, with a controlled way for an AI client to ask IBM i for read-only information.",
           "This article concentrates on the single-program RPGLE server. The other folders in the repository provide interactive MCP practice with local Ollama and fictional documents."
         ],
-        "hinglish": "IBM i developer library, program, file ya job inspect kar sakta hai, lekin chat model khud se us partition ki current state nahi dekh sakta. MCP4i AI client ko IBM i se controlled tareeke se sirf read-only information poochne ka example deta hai."
+        "hinglish": "IBM i developer library, program, file ya job inspect kar sakta hai, lekin chat model khud se us partition ki current state nahi dekh sakta. MCP4i AI client ko IBM i se controlled tareeke se sirf read-only information poochne ka example deta hai.",
+        "id": "why-this-project-exists",
+        "summary": "Give an AI client a controlled way to request information that lives on your IBM i partition."
       },
       {
         "heading": "Why use RPGLE for the MCP server?",
         "paragraphs": [
           "MCP lets a server advertise tools with names, descriptions, and input schemas, then lets a client list and call those tools through a defined protocol. The IBM i community should be able to study that server-side protocol handling in a familiar language, so the first MCPHTTP.sqlrpgle program handles the MCP request itself instead of sitting behind a Python wrapper.",
-          "IBM HTTP Server for i receives POST /mcp and invokes the ILE RPG program as CGI, a pattern IBM documents for RPG programs. The program uses IBM CGI APIs to read the request and write the response, while Db2 for i functions parse and generate JSON. The HTTP server owns the listening socket, so submitting CALL MCP4I/MCPHTTP with SBMJOB would not create a working MCP listener."
+          "IBM HTTP Server for i receives POST /mcp and invokes the ILE RPG program as CGI, a pattern IBM documents for RPG programs. The program uses IBM CGI APIs to read the request and write the response, while Db2 for i functions parse and generate JSON.",
+          "The HTTP server owns the listening socket, so submitting CALL MCP4I/MCPHTTP with SBMJOB would not create a working MCP listener."
         ],
         "links": [
           {
@@ -36,7 +39,9 @@
             "url": "https://github.com/iNewTech/MCP4i/blob/main/rpgle-mcp-server/MCPHTTP.sqlrpgle"
           }
         ],
-        "hinglish": "MCP server ko tool ka naam, description aur input schema batane deta hai; phir client defined protocol se un tools ko list aur call kar sakta hai. IBM HTTP Server for i POST /mcp receive karke ILE RPG program ko CGI ke roop mein chalata hai."
+        "hinglish": "MCP server ko tool ka naam, description aur input schema batane deta hai; phir client defined protocol se un tools ko list aur call kar sakta hai. IBM HTTP Server for i POST /mcp receive karke ILE RPG program ko CGI ke roop mein chalata hai.",
+        "id": "why-use-rpgle-for-the-mcp-server",
+        "summary": "Use RPGLE for protocol handling, with IBM HTTP Server for i providing the HTTP listener."
       },
       {
         "heading": "Request flow",
@@ -51,7 +56,9 @@
           "Fixed SELECT from SYSIBMADM.ENV_SYS_INFO",
           "JSON-RPC result returned to the client"
         ],
-        "hinglish": "Client request bhejta hai, HTTP server RPG CGI program ko invoke karta hai, program request validate karke fixed Db2 read chalata hai aur JSON-RPC result return karta hai."
+        "hinglish": "Client request bhejta hai, HTTP server RPG CGI program ko invoke karta hai, program request validate karke fixed Db2 read chalata hai aur JSON-RPC result return karta hai.",
+        "id": "request-flow",
+        "summary": "One approved request travels through validation, a fixed query and a structured response."
       },
       {
         "heading": "What the RPGLE source handles",
@@ -78,13 +85,17 @@
             "url": "https://github.com/iNewTech/MCP4i/blob/main/rpgle-mcp-server/MCPHTTP.sqlrpgle#L371"
           }
         ],
-        "hinglish": "Request handler JSON parse se pehle method, Origin, content type aur request size check karta hai. listTools registry tool definitions rakhti hai, isliye naya tool add karne par HTTP ya JSON-RPC procedures ko badalne ki zarurat nahi hoti. callRegisteredTool approved name ko execution procedure se map karta hai; model se arbitrary SQL kabhi accept nahi hota."
+        "hinglish": "Request handler JSON parse se pehle method, Origin, content type aur request size check karta hai. listTools registry tool definitions rakhti hai, isliye naya tool add karne par HTTP ya JSON-RPC procedures ko badalne ki zarurat nahi hoti. callRegisteredTool approved name ko execution procedure se map karta hai; model se arbitrary SQL kabhi accept nahi hota.",
+        "id": "what-the-rpgle-source-handles",
+        "summary": "Keep request validation, tool registration, execution and response writing as distinct responsibilities."
       },
       {
         "heading": "How to add a new read-only tool",
         "paragraphs": [
-          "Suppose you want a get_user_info tool. In MCPHTTP.sqlrpgle, write one procedure that describes the tool and another that runs its read-only IBM i lookup. Declare prototypes alongside the existing getSysInfoTool and runSysInfoTool prototypes, then follow those procedures as examples: getUserInfoTool returns the public name, description, and inputSchema; runUserInfoTool performs a fixed read and returns an MCP content result or an isError result. Keep the lookup out of the metadata procedure, and never accept model-supplied SQL as the lookup.",
-          "Once those procedures exist, add the definition to listTools. The program already has this future example as comments; enable it when the new procedure is real. Declare userInfoTool with the other local variables at the top of listTools, then put these lines after the existing toolList(1) assignment. toolCount must equal the number of active entries, and the loop builds the JSON array and commas for you.",
+          "Suppose you want a get_user_info tool. In MCPHTTP.sqlrpgle, write one procedure that describes the tool and another that runs its read-only IBM i lookup. Declare prototypes alongside the existing getSysInfoTool and runSysInfoTool prototypes, then follow those procedures as examples: getUserInfoTool returns the public name, description, and inputSchema; runUserInfoTool performs a fixed read and returns an MCP content result or an isError result.",
+          "Keep the lookup out of the metadata procedure, and never accept model-supplied SQL as the lookup.",
+          "Once those procedures exist, add the definition to listTools. The program already has this future example as comments; enable it when the new procedure is real.",
+          "Declare userInfoTool with the other local variables at the top of listTools, then put these lines after the existing toolList(1) assignment. toolCount must equal the number of active entries, and the loop builds the JSON array and commas for you.",
           "Next, add the call handler in callRegisteredTool beside the existing SYS_INFO_TOOL branch. The name must exactly match the name returned by getUserInfoTool; otherwise Inspector may list the tool but its call will fail. This is the only tool-specific routing change: readHttpRequest, parseRpcRequest, and dispatchRpcRequest remain untouched.",
           "Finally, compile the updated program on your IBM i development partition and extend the smoke test to check that tools/list shows the new name and tools/call returns its expected data. The snippets below register and route a tool; they do not implement get_user_info by themselves. The complete, current example remains get_system_info."
         ],
@@ -107,14 +118,20 @@
             "url": "https://github.com/iNewTech/MCP4i/blob/main/rpgle-mcp-server/MCPHTTP.sqlrpgle#L340"
           }
         ],
-        "hinglish": "get_user_info ke liye metadata procedure aur fixed read procedure alag rakho. listTools mein definition register karo aur callRegisteredTool mein exact name route karo. Snippets pattern dikhate hain; complete lookup logic tumhe apne IBM i data aur authority model ke hisaab se implement karna hoga."
+        "hinglish": "get_user_info ke liye metadata procedure aur fixed read procedure alag rakho. listTools mein definition register karo aur callRegisteredTool mein exact name route karo. Snippets pattern dikhate hain; complete lookup logic tumhe apne IBM i data aur authority model ke hisaab se implement karna hoga.",
+        "id": "how-to-add-a-new-read-only-tool",
+        "summary": "Add a tool definition and an execution procedure, then register and route the exact same name.",
+        "codeLabel": "Tool registration and routing",
+        "codeNote": "The new name should appear in tools/list and reach its handler through tools/call. These fragments require the two new procedures described above."
       },
       {
         "heading": "How to deploy the first program on IBM i",
         "paragraphs": [
-          "The full RPGLE deployment guide covers source transfer, authority, the HTTP instance, and testing. This sample uses a dedicated MCP4I library, MCPSBS subsystem, MCPJOBQ job queue, MCPJOBD job description, and MCPCLS class. These objects isolate the HTTP server jobs; they do not turn MCPHTTP into a permanently running RPG job. Create them once with the commands below, adjusting the pool and job limits for your development partition.",
+          "The full RPGLE deployment guide covers source transfer, authority, the HTTP instance, and testing. This sample uses a dedicated MCP4I library, MCPSBS subsystem, MCPJOBQ job queue, MCPJOBD job description, and MCPCLS class. These objects isolate the HTTP server jobs; they do not turn MCPHTTP into a permanently running RPG job.",
+          "Create them once with the commands below, adjusting the pool and job limits for your development partition.",
           "Copy MCPHTTP.sqlrpgle to the IFS build directory, then compile and bind the *PGM object in MCP4I. Change the source path to match your system; compiling alone does not create a network listener. The IBM CGI setup guide confirms that an ILE RPG CGI program needs an HTTP server configuration that maps a URL to the program.",
-          "Now create the IBM HTTP Server for i (Apache) instance named MCP4I in IBM Web Administration for i. Start *ADMIN if needed, open Setup → Create HTTP Server, choose the instance name and server root, and set a local test port. Add the repository httpd.conf.example, editing wizard-generated Listen or ServerName lines instead of duplicating them. The key ScriptAlias line maps POST /mcp to MCP4I/MCPHTTP; HTTPStartJob* and HTTPSubsystemDesc route server jobs to the dedicated queue and subsystem."
+          "Now create the IBM HTTP Server for i (Apache) instance named MCP4I in IBM Web Administration for i. Start *ADMIN if needed, open Setup → Create HTTP Server, choose the instance name and server root, and set a local test port. Add the repository httpd.conf.example, editing wizard-generated Listen or ServerName lines instead of duplicating them.",
+          "The key ScriptAlias line maps POST /mcp to MCP4I/MCPHTTP; HTTPStartJob* and HTTPSubsystemDesc route server jobs to the dedicated queue and subsystem."
         ],
         "code": "CRTLIB LIB(MCP4I) TEXT('MCP4i RPG HTTP server')\nCRTJOBQ JOBQ(MCP4I/MCPJOBQ) TEXT('MCP HTTP jobs')\nCRTJOBD JOBD(MCP4I/MCPJOBD) JOBQ(MCP4I/MCPJOBQ) USER(QTMHHTTP) RTGDTA(MCPHTTP) JOBMSGQFL(*WRAP)\nCRTCLS CLS(MCP4I/MCPCLS) RUNPTY(25) TEXT('MCP HTTP job class')\nCRTSBSD SBSD(MCP4I/MCPSBS) POOLS((1 256 50 *MB)) MAXJOBS(20) TEXT('MCP HTTP subsystem')\nADDJOBQE SBSD(MCP4I/MCPSBS) JOBQ(MCP4I/MCPJOBQ) MAXACT(20) SEQNBR(10)\nADDRTGE SBSD(MCP4I/MCPSBS) SEQNBR(10) CMPVAL(MCPHTTP) PGM(QSYS/QCMD) CLS(MCP4I/MCPCLS)\n\nCRTSQLRPGI OBJ(MCP4I/MCPHTTP) SRCSTMF('/home/builduser/MCP4i/MCPHTTP.sqlrpgle') OBJTYPE(*MODULE) COMMIT(*NONE) RDB(*NONE) OUTPUT(*PRINT)\nCRTPGM PGM(MCP4I/MCPHTTP) MODULE(MCP4I/MCPHTTP) BNDSRVPGM(QHTTPSVR/QZHBCGI)",
         "links": [
@@ -139,12 +156,18 @@
             "url": "https://www.ibm.com/support/pages/node/645335"
           }
         ],
-        "hinglish": "Pehle library aur HTTP server jobs ke liye dedicated objects banao. Source ko IFS se compile/bind karo, phir Web Administration for i mein HTTP instance create karke ScriptAlias se /mcp map karo. Sirf RPG program ko SBMJOB karne se listener nahi banta."
+        "hinglish": "Pehle library aur HTTP server jobs ke liye dedicated objects banao. Source ko IFS se compile/bind karo, phir Web Administration for i mein HTTP instance create karke ScriptAlias se /mcp map karo. Sirf RPG program ko SBMJOB karne se listener nahi banta.",
+        "id": "how-to-deploy-the-first-program-on-ibm-i",
+        "summary": "Build the program, configure the HTTP instance and map its URL to the CGI program.",
+        "codeLabel": "Build and setup commands",
+        "codeNote": "These commands create the supporting objects and compile/bind MCPHTTP. They do not start a listener; complete the linked HTTP-instance setup too.",
+        "codePreview": "CRTLIB LIB(MCP4I) TEXT('MCP4i RPG HTTP server')\nCRTJOBQ JOBQ(MCP4I/MCPJOBQ) TEXT('MCP HTTP jobs')"
       },
       {
         "heading": "HTTP jobs, routing, and what SBMJOB does not do",
         "paragraphs": [
-          "Start the subsystem and then the HTTP instance. The HTTP listener accepts requests, its CGI jobs run the RPG program for matching /mcp requests, and the program reads one CGI request and returns one MCP response. IBM identifies QZSRHTTP as a request-handling job and QZSRCGI as a CGI job; there may be multiple CGI jobs, so one submitted RPG job is not responsible for every request.",
+          "Start the subsystem and then the HTTP instance. The HTTP listener accepts requests, its CGI jobs run the RPG program for matching /mcp requests, and the program reads one CGI request and returns one MCP response.",
+          "IBM identifies QZSRHTTP as a request-handling job and QZSRCGI as a CGI job; there may be multiple CGI jobs, so one submitted RPG job is not responsible for every request.",
           "SBMJOB CMD(CALL MCP4I/MCPHTTP) has no role here: without an HTTP CGI request, the program has no request body or environment to process. The MCPSBS and MCPJOBQ objects are useful for server-job isolation and monitoring, but a dedicated subsystem is not required by MCP itself.",
           "Nginx is not needed in this first deployment. IBM HTTP Server for i already knows how to invoke an ILE RPG CGI program. Nginx can later sit in front as a reverse proxy, while IBM HTTP Server still performs the RPG CGI call; its fastcgi_pass expects a FastCGI server, which this ordinary ILE CGI program is not."
         ],
@@ -163,7 +186,15 @@
             "url": "https://github.com/iNewTech/MCP4i/blob/main/rpgle-mcp-server/smoke_test.py"
           }
         ],
-        "hinglish": "Subsystem aur HTTP instance start karo; matching request par HTTP ka CGI job RPG program chalata hai. MCPHTTP ko alag se SBMJOB karne par request body nahi milegi. Nginx optional reverse proxy ho sakta hai, lekin normal ILE CGI ko FastCGI samajhna galat hoga."
+        "hinglish": "Subsystem aur HTTP instance start karo; matching request par HTTP ka CGI job RPG program chalata hai. MCPHTTP ko alag se SBMJOB karne par request body nahi milegi. Nginx optional reverse proxy ho sakta hai, lekin normal ILE CGI ko FastCGI samajhna galat hoga.",
+        "id": "http-jobs-routing-and-what-sbmjob-does-not-do",
+        "summary": "Start the HTTP instance to serve requests; submitting the RPG program alone is not a server.",
+        "codeLabel": "Start commands and HTTP configuration",
+        "codeNote": "After startup, requests to the configured /mcp URL should reach the CGI program. The command lines and Apache directives belong in different places.",
+        "callout": {
+          "label": "The listener matters",
+          "text": "SBMJOB CMD(CALL MCP4I/MCPHTTP) does not provide the HTTP request body or CGI environment. Start the HTTP instance instead."
+        }
       },
       {
         "heading": "Verify the endpoint safely",
@@ -177,7 +208,11 @@
             "url": "https://github.com/iNewTech/MCP4i/blob/main/rpgle-mcp-server/smoke_test.py"
           }
         ],
-        "hinglish": "Sample endpoint sirf IBM i loopback par listen karta hai. SSH tunnel ya reachable machine se smoke test chalao; host names aur system output public logs mein mat rakho."
+        "hinglish": "Sample endpoint sirf IBM i loopback par listen karta hai. SSH tunnel ya reachable machine se smoke test chalao; host names aur system output public logs mein mat rakho.",
+        "id": "verify-the-endpoint-safely",
+        "summary": "Prove that discovery and a real tool call work, and that invalid requests are rejected.",
+        "codeLabel": "Endpoint smoke test",
+        "codeNote": "The test should exercise initialization, tool discovery, get_system_info and invalid-request handling. Review the results against your own partition."
       },
       {
         "heading": "Practice the conversation flow with Ollama",
@@ -199,7 +234,9 @@
             "url": "https://github.com/iNewTech/MCP4i/tree/main/cli_project_ts"
           }
         ],
-        "hinglish": "IBM i partition na ho to local Ollama aur sample documents ke saath Python CLI se MCP tool calls practise kar sakte ho. Yeh demo RPGLE IBM i server se alag hai aur IBM i par write capability nahi deta."
+        "hinglish": "IBM i partition na ho to local Ollama aur sample documents ke saath Python CLI se MCP tool calls practise kar sakte ho. Yeh demo RPGLE IBM i server se alag hai aur IBM i par write capability nahi deta.",
+        "id": "practice-the-conversation-flow-with-ollama",
+        "summary": "Use the separate document demo to learn MCP conversations even without an IBM i partition."
       },
       {
         "heading": "Read-only roadmap and vendor opportunity",
@@ -222,8 +259,16 @@
             "url": "https://github.com/iNewTech/MCP4i/issues"
           }
         ],
-        "hinglish": "Roadmap mein metadata, jobs, source reading aur guarded SQL ke ideas hain; current RPGLE server mein yeh tools abhi available nahi hain. Production offering ke liye authentication, auditability, tenant boundaries aur release testing zaroori hain."
+        "hinglish": "Roadmap mein metadata, jobs, source reading aur guarded SQL ke ideas hain; current RPGLE server mein yeh tools abhi available nahi hain. Production offering ke liye authentication, auditability, tenant boundaries aur release testing zaroori hain.",
+        "id": "read-only-roadmap-and-vendor-opportunity",
+        "summary": "The current tool is small by design. Additional capabilities need implementation and testing."
       }
+    ],
+    "takeaways": [
+      "An MCP client asks for a named tool; RPGLE validates and handles the request.",
+      "IBM HTTP Server for i invokes the RPG CGI program. SBMJOB alone does not create a listener.",
+      "The current example exposes get_system_info through a fixed read, without accepting model-written SQL.",
+      "Use a development partition to compile and test it; the later tools are still roadmap ideas."
     ]
   },
   {
@@ -238,9 +283,12 @@
       {
         "heading": "Why an RPG developer might use this",
         "paragraphs": [
-          "When an RPG application slows down, an IBM i developer often starts with active jobs, system status, and memory pools. If the application has a web front end, IBM HTTP Server metrics may help too. [IBM's IBM i MCP Server](https://github.com/IBM/ibmi-mcp-server) exposes selected IBM i SQL services as tools an AI client can call on demand. The client can explain the returned rows and help you decide what to inspect next.",
+          "When an RPG application slows down, an IBM i developer often starts with active jobs, system status, and memory pools. If the application has a web front end, IBM HTTP Server metrics may help too. [IBM's IBM i MCP Server](https://github.com/IBM/ibmi-mcp-server) exposes selected IBM i SQL services as tools an AI client can call on demand.",
+          "The client can explain the returned rows and help you decide what to inspect next.",
           "This walkthrough focuses on the repository's [performance tool definitions](https://github.com/IBM/ibmi-mcp-server/blob/main/tools/performance/performance.yaml). They make a concrete monitoring exercise, with SQL you can inspect before giving an agent access."
-        ]
+        ],
+        "id": "why-an-rpg-developer-might-use-this",
+        "summary": "Start with a real support question and let reviewed tools collect the evidence."
       },
       {
         "heading": "What the performance tools provide",
@@ -259,8 +307,23 @@
           "system_values and collection_services: selected performance-related system values and Collection Services configuration."
         ],
         "links": [
-          { "label": "Performance YAML", "url": "https://github.com/IBM/ibmi-mcp-server/blob/main/tools/performance/performance.yaml" },
-          { "label": "Mapepire", "url": "https://mapepire-ibmi.github.io/" }
+          {
+            "label": "Performance YAML",
+            "url": "https://github.com/IBM/ibmi-mcp-server/blob/main/tools/performance/performance.yaml"
+          },
+          {
+            "label": "Mapepire",
+            "url": "https://mapepire-ibmi.github.io/"
+          }
+        ],
+        "id": "what-the-performance-tools-provide",
+        "summary": "Each tool wraps a defined SQL query; its scope determines what the model can inspect.",
+        "flow": [
+          "Support question in VS Code",
+          "Named MCP tool with allowed parameters",
+          "Reviewed SQL through Mapepire",
+          "Db2 for i snapshot",
+          "Inspect the returned rows before drawing a conclusion"
         ]
       },
       {
@@ -271,9 +334,21 @@
           "These tools return snapshots. They do not create continuous alerts or identify the root cause of a slowdown. `active_job_info` does not search every subsystem, and `system_activity` returns system CPU activity rather than an active-job list. IBM documents `*JOBCTL` authority for `SYSTEM_ACTIVITY_INFO`, so check which services your monitoring profile may use."
         ],
         "links": [
-          { "label": "IBM ACTIVE_JOB_INFO", "url": "https://www.ibm.com/docs/en/i/7.5.0?topic=services-active-job-info-table-function" },
-          { "label": "IBM SYSTEM_ACTIVITY_INFO", "url": "https://www.ibm.com/docs/en/i/7.6.0?topic=services-system-activity-info-table-function" }
-        ]
+          {
+            "label": "IBM ACTIVE_JOB_INFO",
+            "url": "https://www.ibm.com/docs/en/i/7.5.0?topic=services-active-job-info-table-function"
+          },
+          {
+            "label": "IBM SYSTEM_ACTIVITY_INFO",
+            "url": "https://www.ibm.com/docs/en/i/7.6.0?topic=services-system-activity-info-table-function"
+          }
+        ],
+        "id": "a-first-question-for-an-rpg-support-shift",
+        "summary": "Ask for a small job snapshot, then check the result against your normal IBM i tools.",
+        "callout": {
+          "label": "Read the metric correctly",
+          "text": "CPU_TIME is cumulative. A long-running job can have a large total without being the cause of the current slowdown."
+        }
       },
       {
         "heading": "Prepare a focused monitoring toolset",
@@ -282,32 +357,68 @@
         ],
         "code": "git clone https://github.com/IBM/ibmi-mcp-server.git\ncd ibmi-mcp-server\ncp tools/performance/performance.yaml tools/monitoring-demo.yaml",
         "links": [
-          { "label": "Server quickstart", "url": "https://github.com/IBM/ibmi-mcp-server/blob/main/packages/server/README.md" },
-          { "label": "Mapepire guide", "url": "https://mapepire-ibmi.github.io/" }
-        ]
+          {
+            "label": "Server quickstart",
+            "url": "https://github.com/IBM/ibmi-mcp-server/blob/main/packages/server/README.md"
+          },
+          {
+            "label": "Mapepire guide",
+            "url": "https://mapepire-ibmi.github.io/"
+          }
+        ],
+        "id": "prepare-a-focused-monitoring-toolset",
+        "summary": "Copy and review the performance definitions before granting an agent access.",
+        "codeLabel": "Prepare a reviewed tool file",
+        "codeNote": "You should now have a local monitoring-demo.yaml to inspect before starting the server."
       },
       {
         "heading": "Review the SQL and connection settings",
         "paragraphs": [
-          "Open `tools/monitoring-demo.yaml` before loading it. The supplied file sets `ignore-unauthorized: true` for its Mapepire source; set that to `false` when you have a trusted TLS certificate. Also inspect `system_status` and `memory_pools`: both shipped statements use `RESET_STATISTICS=>'YES'`. For a first observational exercise, change those two values to `'NO'`. IBM documents that `YES` resets the elapsed-statistics baseline for later calls in that connection. Even a `SELECT` statement can have this measurement effect.",
+          "Open `tools/monitoring-demo.yaml` before loading it. The supplied file sets `ignore-unauthorized: true` for its Mapepire source; set that to `false` when you have a trusted TLS certificate. Also inspect `system_status` and `memory_pools`: both shipped statements use `RESET_STATISTICS=>'YES'`. For a first observational exercise, change those two values to `'NO'`. IBM documents that `YES` resets the elapsed-statistics baseline for later calls in that connection.",
+          "Even a `SELECT` statement can have this measurement effect.",
           "Create a local `.env` with your development connection details and keep it out of Git. Replace the example host, user, and password with your own values."
         ],
         "code": "DB2i_HOST=ibmi.example.com\nDB2i_USER=MONITORUSER\nDB2i_PASS=replace-with-your-password\nDB2i_PORT=8076\nMCP_HTTP_PORT=3010",
         "links": [
-          { "label": "IBM SYSTEM_STATUS", "url": "https://www.ibm.com/docs/en/i/7.5.0?topic=services-system-status-table-function" },
-          { "label": "IBM MEMORY_POOL", "url": "https://www.ibm.com/docs/en/i/7.6.0?topic=services-memory-pool-table-function" }
-        ]
+          {
+            "label": "IBM SYSTEM_STATUS",
+            "url": "https://www.ibm.com/docs/en/i/7.5.0?topic=services-system-status-table-function"
+          },
+          {
+            "label": "IBM MEMORY_POOL",
+            "url": "https://www.ibm.com/docs/en/i/7.6.0?topic=services-memory-pool-table-function"
+          }
+        ],
+        "id": "review-the-sql-and-connection-settings",
+        "summary": "Review TLS, statistics-reset behavior and credentials before connecting to your partition.",
+        "codeLabel": "Local connection settings",
+        "codeNote": "These are placeholders for your development connection. Keep the completed .env out of Git and public logs.",
+        "callout": {
+          "label": "Check before connecting",
+          "text": "Review RESET_STATISTICS and TLS settings in the YAML. Even a SELECT can change a measurement baseline."
+        }
       },
       {
         "heading": "Start the server and verify tool calls",
         "paragraphs": [
-          "Start the server with only the reviewed monitoring file. For this local HTTP example, `curl http://localhost:3010/healthz` checks that the process is up; the MCP endpoint is `http://localhost:3010/mcp`. A successful health check does not prove that an IBM i query succeeds. Use MCP Inspector or an AI client to list and invoke a tool, then examine the returned data. Avoid loading the whole `tools/` directory for this exercise because other files expose capabilities outside monitoring."
+          "Start the server with only the reviewed monitoring file. For this local HTTP example, `curl http://localhost:3010/healthz` checks that the process is up; the MCP endpoint is `http://localhost:3010/mcp`. A successful health check does not prove that an IBM i query succeeds. Use MCP Inspector or an AI client to list and invoke a tool, then examine the returned data.",
+          "Avoid loading the whole `tools/` directory for this exercise because other files expose capabilities outside monitoring."
         ],
         "code": "export MCP_SERVER_CONFIG=\"$PWD/.env\"\nnpx -y @ibm/ibmi-mcp-server@latest --transport http --tools \"$PWD/tools/monitoring-demo.yaml\"\n\n# In another terminal:\ncurl http://localhost:3010/healthz",
         "links": [
-          { "label": "MCP Inspector", "url": "https://modelcontextprotocol.io/docs/tools/inspector" },
-          { "label": "IBM server guide", "url": "https://github.com/IBM/ibmi-mcp-server/blob/main/packages/server/README.md" }
-        ]
+          {
+            "label": "MCP Inspector",
+            "url": "https://modelcontextprotocol.io/docs/tools/inspector"
+          },
+          {
+            "label": "IBM server guide",
+            "url": "https://github.com/IBM/ibmi-mcp-server/blob/main/packages/server/README.md"
+          }
+        ],
+        "id": "start-the-server-and-verify-tool-calls",
+        "summary": "A healthy process is only the first check. Verify a real IBM i tool call too.",
+        "codeLabel": "Start the HTTP server",
+        "codeNote": "A successful /healthz response confirms the process is up. List and call an MCP tool separately to verify IBM i access."
       },
       {
         "heading": "Connect VS Code to the HTTP server",
@@ -316,8 +427,15 @@
         ],
         "code": "{\n  \"servers\": {\n    \"ibmi-monitor\": {\n      \"type\": \"http\",\n      \"url\": \"http://localhost:3010/mcp\"\n    }\n  }\n}",
         "links": [
-          { "label": "VS Code MCP setup", "url": "https://code.visualstudio.com/docs/agent-customization/mcp-servers" }
-        ]
+          {
+            "label": "VS Code MCP setup",
+            "url": "https://code.visualstudio.com/docs/agent-customization/mcp-servers"
+          }
+        ],
+        "id": "connect-vs-code-to-the-http-server",
+        "summary": "Use HTTP when VS Code can reach the MCP process you have already started.",
+        "codeLabel": "VS Code HTTP configuration",
+        "codeNote": "The ibmi-monitor server entry should appear in VS Code. Start it and verify tool discovery before asking the agent a question."
       },
       {
         "heading": "Or let VS Code start a local server",
@@ -326,19 +444,35 @@
         ],
         "code": "{\n  \"servers\": {\n    \"ibmi-monitor\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@ibm/ibmi-mcp-server@latest\",\n        \"--transport\",\n        \"stdio\",\n        \"--tools\",\n        \"/absolute/path/to/ibmi-mcp-server/tools/monitoring-demo.yaml\"\n      ],\n      \"env\": {\n        \"MCP_SERVER_CONFIG\": \"/absolute/path/to/ibmi-mcp-server/.env\"\n      }\n    }\n  }\n}",
         "links": [
-          { "label": "IBM client examples", "url": "https://github.com/IBM/ibmi-mcp-server/blob/main/packages/server/README.md#-installing-in-mcp-clients" }
-        ]
+          {
+            "label": "IBM client examples",
+            "url": "https://github.com/IBM/ibmi-mcp-server/blob/main/packages/server/README.md#-installing-in-mcp-clients"
+          }
+        ],
+        "id": "or-let-vs-code-start-a-local-server",
+        "summary": "Choose stdio when you want VS Code to start and manage a local MCP process.",
+        "codeLabel": "VS Code stdio configuration",
+        "codeNote": "Replace both absolute paths. VS Code starts this process, so this option does not need the separate HTTP server."
       },
       {
         "heading": "Find the tools in your VS Code agent",
         "paragraphs": [
-          "Save `mcp.json`, run MCP: List Servers from the Command Palette, and start `ibmi-monitor` if needed. Open VS Code Chat and select Agent. In Configure Tools or the agent's Tools customization, check that `active_job_info`, `system_status`, and your other intended tools appear and are enabled. Type `#` in the chat input to select a specific tool, then try the support-shift question above. Review the actual tool call and result.",
+          "Save `mcp.json`, run MCP: List Servers from the Command Palette, and start `ibmi-monitor` if needed. Open VS Code Chat and select Agent. In Configure Tools or the agent's Tools customization, check that `active_job_info`, `system_status`, and your other intended tools appear and are enabled. Type `#` in the chat input to select a specific tool, then try the support-shift question above.",
+          "Review the actual tool call and result.",
           "If the server or tools do not appear, use MCP: List Servers → Show Output. Check the paths, Node and `npx` availability, Mapepire connection, and IBM i authority. Other VS Code AI extensions may keep separate MCP settings; configuring Copilot's `.vscode/mcp.json` does not guarantee that Cline or Roo Code will use it."
         ],
         "links": [
-          { "label": "VS Code agent tools", "url": "https://code.visualstudio.com/docs/agents/run/tools" },
-          { "label": "VS Code MCP guide", "url": "https://code.visualstudio.com/docs/agent-customization/mcp-servers" }
-        ]
+          {
+            "label": "VS Code agent tools",
+            "url": "https://code.visualstudio.com/docs/agents/run/tools"
+          },
+          {
+            "label": "VS Code MCP guide",
+            "url": "https://code.visualstudio.com/docs/agent-customization/mcp-servers"
+          }
+        ],
+        "id": "find-the-tools-in-your-vs-code-agent",
+        "summary": "Enable the intended tools, make one focused request and inspect its actual result."
       },
       {
         "heading": "How the server registers the tools",
@@ -347,20 +481,40 @@
           "The tool configuration guide shows how to add a narrow tool later. For example, if your team needs a QBATCH job view or a particular job's log, define and review a tool for that exact question instead of assuming this performance file already supports it."
         ],
         "links": [
-          { "label": "Tool configuration guide", "url": "https://github.com/IBM/ibmi-mcp-server/blob/main/tools/README.md" }
-        ]
+          {
+            "label": "Tool configuration guide",
+            "url": "https://github.com/IBM/ibmi-mcp-server/blob/main/tools/README.md"
+          }
+        ],
+        "id": "how-the-server-registers-the-tools",
+        "summary": "The selected YAML file controls which SQL-backed tools the client discovers."
       },
       {
         "heading": "What to check before trusting an answer",
         "paragraphs": [
-          "An MCP tool returns data from its configured SQL. The model may summarize that data, but this monitoring toolset does not fetch a specific job log, trace every job across every subsystem, end a job, or alert you automatically. `remote_connections` counts established connection rows, not unique users. `collection_services` reports configuration, not a historical performance chart. Tool availability depends on IBM i release, installed PTFs, and profile authority.",
+          "An MCP tool returns data from its configured SQL. The model may summarize that data, but this monitoring toolset does not fetch a specific job log, trace every job across every subsystem, end a job, or alert you automatically. `remote_connections` counts established connection rows, not unique users. `collection_services` reports configuration, not a historical performance chart.",
+          "Tool availability depends on IBM i release, installed PTFs, and profile authority.",
           "Keep the initial tool file small and the IBM i profile limited to the authority it needs. Compare early results with IBM i screens you already trust. The useful outcome is a repeatable route from a support question to verifiable IBM i data, without assuming the model knows more than the tools returned."
         ],
         "links": [
-          { "label": "IBM i MCP Server", "url": "https://github.com/IBM/ibmi-mcp-server" },
-          { "label": "IBM i SQL Services", "url": "https://www.ibm.com/docs/en/i/7.5.0?topic=optimization-i-services" }
-        ]
+          {
+            "label": "IBM i MCP Server",
+            "url": "https://github.com/IBM/ibmi-mcp-server"
+          },
+          {
+            "label": "IBM i SQL Services",
+            "url": "https://www.ibm.com/docs/en/i/7.5.0?topic=optimization-i-services"
+          }
+        ],
+        "id": "what-to-check-before-trusting-an-answer",
+        "summary": "Snapshots have limits. Check scope, timestamps and authority before accepting the model’s explanation."
       }
+    ],
+    "takeaways": [
+      "Ask a VS Code agent for IBM i job and system snapshots through reviewed SQL-backed tools.",
+      "Start with a small monitoring toolset and a profile with only the required authority.",
+      "Choose either a local HTTP connection or a client-started stdio server.",
+      "Treat the returned data as evidence: total CPU time is not live CPU percentage or a root-cause diagnosis."
     ]
   }
 ]

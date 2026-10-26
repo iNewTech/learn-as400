@@ -27,6 +27,13 @@ for (const url of urls) {
     const checkpoint = html.indexOf('<h2>Practice checkpoint</h2>');
     if (checkpoint >= 0) assert(revision < checkpoint, `${url}: revision must precede the checkpoint`);
   }
+  if (page.pathname.startsWith('/blogs/') && page.pathname !== '/blogs/') {
+    assert(html.includes('In 30 seconds'), `${url}: missing overview`);
+    assert(html.includes('aria-label="Article sections"'), `${url}: missing contents navigation`);
+    assert(html.includes('min read'), `${url}: missing reading estimate`);
+    assert(html.includes('class="blog-next-article"'), `${url}: missing next article`);
+    assert(!html.includes('class="learning-section"'), `${url}: stale article renderer`);
+  }
   const canonicals = [...html.matchAll(/<link rel="canonical" href="([^"]+)"/g)];
   assert.equal(canonicals.length, 1, `${url}: requires exactly one canonical`);
   assert.equal(canonicals[0][1], url, `${url}: canonical mismatch`);
