@@ -1482,8 +1482,8 @@ summary::-webkit-details-marker {
 .reference-hero h2 { color:#f5f8fc; font-size:clamp(24px,3vw,34px); margin:8px 0 10px; }
 .reference-hero p { max-width:780px; margin:0; line-height:1.7; }
 .reference-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 22px; }
-.reference-tabs button { border:1px solid var(--border); border-radius:5px; background:#fff; color:#365574; padding:10px 14px; cursor:pointer; font-weight:600; }
-.reference-tabs button.chosen { background:#e5effe; border-color:#a9c8ec; color:#215da8; }
+.reference-tabs :is(button, a) { border:1px solid var(--border); border-radius:5px; background:#fff; color:#365574; padding:10px 14px; cursor:pointer; font-weight:600; }
+.reference-tabs .chosen { background:#e5effe; border-color:#a9c8ec; color:#215da8; }
 .reference-intro { margin:0 0 18px; }
 .reference-intro h3 { margin:0 0 6px; color:#193b68; }
 .reference-intro p { margin:0; color:#63758b; line-height:1.65; }
@@ -1559,7 +1559,7 @@ summary::-webkit-details-marker {
   .workshop-link { align-items:flex-start; font-size:14px; }
   .reference-hero { padding:22px 18px; }
   .reference-tabs { display:grid; grid-template-columns:1fr 1fr; }
-  .reference-tabs button { min-height:48px; }
+  .reference-tabs :is(button, a) { min-height:48px; }
   .comparison-code { grid-template-columns:1fr; }
   .sql-code-summary { grid-template-columns:1fr; }
   .sql-code-card summary { gap:10px; padding:14px; }
@@ -1694,3 +1694,7 @@ summary::-webkit-details-marker {
   .quick-revision > summary { padding: 16px 44px 16px 16px; }
   .revision-body { padding: 0 16px 16px; }
 }
+
+.reference-answer > p { max-width:75ch; line-height:1.75; margin:14px 0; }
+.reference-tabs a { text-align:center; text-decoration:none; }
+.error-card pre { overflow-x:auto; white-space:pre; max-width:100%; padding:16px; background:#12243d; color:#eaf3ff; border-radius:6px; }

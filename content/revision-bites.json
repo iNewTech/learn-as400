@@ -637,7 +637,10 @@
       "JOIN cardinality can multiply rows.",
       "WHERE filters rows; HAVING filters grouped results.",
       "NULL needs explicit handling and is not zero.",
-      "A CTE names a query expression; optimizer behavior depends on context."
+      "A CTE names a query expression; optimizer behavior depends on context.",
+      "Outer-join filters belong in ON when unmatched left rows must survive.",
+      "A CTE names a statement-local result; an OLAP window preserves detail rows.",
+      "MERGE needs a deliberate match rule and at most one source row per target change."
     ],
     "mistake": "Do not add DISTINCT merely to hide an incorrect join.",
     "scenario": "Order totals double after joining to detail rows.",
@@ -653,7 +656,10 @@
       "SELECT INTO expects at most one row.",
       "Declare, open, fetch and close define cursor lifecycle.",
       "SQLSTATE 02000 marks no data or end of fetch.",
-      "Use indicators for nullable results and check every statement."
+      "Use indicators for nullable results and check every statement.",
+      "PREPARE SQL text and bind values with USING; keep identifiers on an allowlist.",
+      "For a rowset FETCH, process the returned row count, including a final partial batch.",
+      "Save statement diagnostics before CLOSE, COMMIT or ROLLBACK replaces status."
     ],
     "mistake": "Do not process the previous row after a failed FETCH.",
     "scenario": "A fetch loop repeats its last customer forever.",
@@ -669,7 +675,10 @@
       "SETLL positions an access path without reading data.",
       "READ reads next; READE stays within an equal-key group.",
       "%FOUND and %EOF answer different questions.",
-      "Updates require the right record, file mode and lock handling."
+      "Updates require the right record, file mode and lock handling.",
+      "With ascending keys, SETLL + READP finds < key; SETGT + READP finds <= key.",
+      "Overrides and member selection must be in place before the file is opened.",
+      "Locking a record and participating in a transaction are separate decisions."
     ],
     "mistake": "Do not use old field values after a failed read.",
     "scenario": "You need to check a key before reading its group.",
@@ -685,7 +694,9 @@
       "CHAIN resembles a singleton lookup, but SQL must handle cardinality.",
       "SETLL is positioning; a SQL predicate selects a row set.",
       "READ loops map to cursors or set-based work depending on the task.",
-      "Ordering, NULL, locks and affected-row counts need explicit decisions."
+      "Ordering, NULL, locks and affected-row counts need explicit decisions.",
+      "An atomic conditional UPDATE can test quantity or version and change the row together.",
+      "Composite-key paging needs every sort-key component plus a unique tie-breaker."
     ],
     "mistake": "SQL is not a mechanical one-for-one opcode replacement.",
     "scenario": "Replace a keyed read loop with SQL. What must remain true?",
@@ -701,7 +712,9 @@
       "Preserve SQL and RPG diagnostics at the failure point.",
       "Inspect names, authority, types and nullability first.",
       "Identify the lock holder before retrying a conflict.",
-      "Reproduce the normal, boundary and failure paths after a fix."
+      "Reproduce the normal, boundary and failure paths after a fix.",
+      "Capture original SQL status and job-log evidence before attempting cleanup.",
+      "SQL0913 on IBM i uses SQLSTATE 57033; do not assume another Db2 platform’s rollback behavior."
     ],
     "mistake": "Do not swallow an exception and keep stale output values.",
     "scenario": "A statement fails only under the service profile.",

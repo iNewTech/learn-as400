@@ -1181,6 +1181,7 @@ function StudyAppContent({
   };
   const checkpoints = [
     ...chapters,
+    ...Object.entries(referenceData.quizzes || {}).map(([tab, quiz]) => ({ id: `sql-file-ops/${tab}`, quiz })),
     ...issueSections,
     ...scenarios,
     drillChapter,
@@ -1578,6 +1579,8 @@ function StudyAppContent({
               data={referenceData}
               tab={rpgleAnchorId ? 'rpgle' : hash.split('/')[1]}
               anchorId={rpgleAnchorId}
+              sectionId={hash.split('/')[2]}
+              checkpoint={(tab, quiz) => <Quiz key={tab} chapter={{ id: `sql-file-ops/${tab}`, title: 'SQL & files checkpoint', quiz }} onGrade={(score) => save(score, `sql-file-ops/${tab}`)} passed={progress[`sql-file-ops/${tab}`] === quiz.length} />}
             />
           ) : mode === 'Learning path' ? (
             <>

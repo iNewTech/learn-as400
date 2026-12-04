@@ -34,6 +34,10 @@ for (const url of urls) {
     assert(html.includes('class="blog-next-article"'), `${url}: missing next article`);
     assert(!html.includes('class="learning-section"'), `${url}: stale article renderer`);
   }
+  if (page.pathname.startsWith('/guides/sql-file-ops/')) {
+    assert(html.includes('<h2>Practice checkpoint</h2>'), `${url}: missing reference quiz`);
+    assert(html.includes('Answer these questions in the interactive study app'), `${url}: missing interactive practice link`);
+  }
   const canonicals = [...html.matchAll(/<link rel="canonical" href="([^"]+)"/g)];
   assert.equal(canonicals.length, 1, `${url}: requires exactly one canonical`);
   assert.equal(canonicals[0][1], url, `${url}: canonical mismatch`);
