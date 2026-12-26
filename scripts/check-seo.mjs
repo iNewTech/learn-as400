@@ -67,5 +67,17 @@ for (const url of urls) {
   const path = new URL(url).pathname;
   if (path !== '/topics/') assert(library.includes(`href="${path}"`), `Topic library does not link to ${path}`);
 }
+const privacyFile = pageFile('/privacy/');
+assert(existsSync(privacyFile), 'Missing privacy page');
+assert(!urls.includes(`${origin}/privacy/`), 'The privacy page stays out of the sitemap');
+const privacy = readFileSync(privacyFile, 'utf8');
+assert.equal((privacy.match(/<h1[ >]/g) || []).length, 1, 'Privacy page requires one main heading');
+assert(privacy.includes(`<link rel="canonical" href="${origin}/privacy/">`), 'Privacy page canonical mismatch');
+assert(privacy.includes('<meta name="robots" content="noindex,follow">'), 'Privacy page must stay out of search results');
+for (const name of ['Microsoft Clarity', 'Netlify', 'LinkedIn', 'Supabase']) assert(privacy.includes(name), `Privacy page must name ${name}`);
+for (const match of privacy.matchAll(/<a\b[^>]*href="([^"]+)"/g)) {
+  const target = new URL(decode(match[1]), `${origin}/privacy/`);
+  if (target.origin === origin) assert(existsSync(pageFile(target.pathname)), `Privacy page: broken internal link ${target.pathname}`);
+}
 assert(readFileSync(resolve(root, 'robots.txt'), 'utf8').includes(`${origin}/sitemap.xml`));
 console.log(`SEO checks passed: ${urls.length} crawlable HTML pages, unique metadata, canonicals, structured data and internal links.`);

@@ -1,6 +1,20 @@
-const CACHE = 'learn-ibmi-shell-v4';
+const CACHE = 'learn-ibmi-shell-v5';
+const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg'];
+// Functions, badge pages and sign-in returns always go to the network, untouched.
+const PASS_THROUGH = /^\/(?:api|badge|\.netlify)(?:\/|$)/;
+const AUTH_PARAMS = ['code', 'error', 'error_code', 'error_description', 'ai-auth'];
+
+const cacheable = (response) =>
+  response.ok && response.type === 'basic' && !/no-store|private/i.test(response.headers.get('Cache-Control') || '');
+
+function remember(event, request, response) {
+  if (!cacheable(response)) return;
+  const copy = response.clone();
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['/', '/manifest.webmanifest', '/favicon.svg'])));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
   self.skipWaiting();
 });
 self.addEventListener('activate', (event) => {
@@ -18,18 +32,23 @@ self.addEventListener('activate', (event) => {
   );
 });
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
-  if (event.request.mode === 'navigate') {
-    event.respondWith(fetch(event.request).then((response) => {
-      const copy = response.clone();
-      caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || PASS_THROUGH.test(url.pathname) || request.headers.has('Authorization')) return;
+  if (AUTH_PARAMS.some((name) => url.searchParams.has(name))) return;
+  if (request.mode === 'navigate') {
+    // Network first; pages with a query string are never stored.
+    event.respondWith(fetch(request).then((response) => {
+      if (!url.search) remember(event, request, response);
       return response;
-    }).catch(() => caches.match('/')));
+    }).catch(() => caches.match(request).then((cached) => cached || caches.match('/'))));
     return;
   }
-  event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request).then((response) => {
-    const copy = response.clone();
-    caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+  // Cache first only for hashed build assets and the app shell.
+  if (!url.pathname.startsWith('/assets/') && !(SHELL.includes(url.pathname) && !url.search)) return;
+  event.respondWith(caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+    remember(event, request, response);
     return response;
   })));
 });

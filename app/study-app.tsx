@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
   type SyntheticEvent,
 } from 'react';
 import {
@@ -39,10 +38,12 @@ import { Progress } from '@/components/ui/progress';
 import { gradeQuiz, readProgress } from '@/lib/quiz';
 import { matchesQuestion } from '@/lib/search';
 import './blog-reading.css';
-import { readingMinutes, codePresentation } from '@/lib/blog-reading.mjs';
+import { readingMinutes } from '@/lib/blog-reading.mjs';
+import { BlogCode, MarkdownBlock, MarkdownInline, type Blog } from './content-blocks';
 import { QuickRevision } from './quick-revision';
 import { exerciseRevision } from '@/lib/revision.mjs';
 import { lessonQuiz } from '@/lib/learning.mjs';
+import { drillCheckpoint, studyCheckpoints } from '@/lib/checkpoints';
 import {
   draftFingerprint,
   readGuidedReviews,
@@ -148,117 +149,6 @@ type Lesson = {
   outcomes: string[];
   sections: LessonSection[];
 };
-type BlogLink = { label: string; url: string };
-type BlogSection = {
-  id: string;
-  summary: string;
-  codePreview?: string;
-  codeLabel?: string;
-  codeNote?: string;
-  callout?: { label: string; text: string };
-  heading: string;
-  paragraphs: string[];
-  markdown?: string;
-  bullets?: string[];
-  code?: string;
-  flow?: string[];
-  links?: BlogLink[];
-  hinglish?: string;
-};
-type Blog = {
-  id: string;
-  title: string;
-  topic: string;
-  publishedAt: string;
-  author: string;
-  excerpt: string;
-  repository?: string;
-  takeaways: string[];
-  sections: BlogSection[];
-};
-
-function MarkdownInline({ text }: { text: string }) {
-  const parts = text.split(/(`[^`]+`|\[[^\]]+\]\([^)]+\))/g);
-  return (
-    <>
-      {parts.map((part, index) => {
-        const code = /^`([^`]+)`$/.exec(part);
-        if (code) return <code key={index}>{code[1]}</code>;
-        const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
-        if (link)
-          return (
-            <a key={index} href={link[2]} target="_blank" rel="noreferrer">
-              {link[1]}
-            </a>
-          );
-        return <span key={index}>{part}</span>;
-      })}
-    </>
-  );
-}
-
-function MarkdownBlock({ source }: { source: string }) {
-  const lines = source.split(/\r?\n/);
-  const blocks: ReactNode[] = [];
-  let list: string[] = [];
-  let code: string[] = [];
-  let inCode = false;
-  const flushList = () => {
-    if (!list.length) return;
-    blocks.push(
-      <ul key={`list-${blocks.length}`}>
-        {list.map((item) => (
-          <li key={item}>
-            <MarkdownInline text={item} />
-          </li>
-        ))}
-      </ul>,
-    );
-    list = [];
-  };
-  lines.forEach((line, index) => {
-    if (line.trim().startsWith('```')) {
-      if (inCode) {
-        blocks.push(
-          <pre className="blog-code" key={`code-${index}`}>
-            <code>{code.join('\n')}</code>
-          </pre>,
-        );
-        code = [];
-      }
-      inCode = !inCode;
-      return;
-    }
-    if (inCode) {
-      code.push(line);
-      return;
-    }
-    const item = /^\s*[-*]\s+(.+)$/.exec(line);
-    if (item) {
-      list.push(item[1]);
-      return;
-    }
-    flushList();
-    if (!line.trim()) return;
-    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
-    if (heading) {
-      const Tag = heading[1].length === 1 ? 'h3' : 'h4';
-      blocks.push(
-        <Tag key={`heading-${index}`}>
-          <MarkdownInline text={heading[2]} />
-        </Tag>,
-      );
-    } else {
-      blocks.push(
-        <p key={`paragraph-${index}`}>
-          <MarkdownInline text={line} />
-        </p>,
-      );
-    }
-  });
-  flushList();
-  return <div className="blog-markdown">{blocks}</div>;
-}
 const key = 'learn-as400-progress-v1';
 const labKey = 'learn-as400-lab-progress-v1';
 const guidedKey = 'learn-as400-guided-review-v1';
@@ -722,26 +612,6 @@ function StudyIndexes({
   );
 }
 
-function ScrollableBlogCode({ label, code }: { label: string; code: string }) {
-  // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard focus allows horizontal scrolling of long source lines.
-  return <pre tabIndex={0} aria-label={label}><code>{code}</code></pre>;
-}
-
-function BlogCode({ code, preview, label = 'Code example', note }: {
-  code: string; preview?: string; label?: string; note?: string;
-}) {
-  const shown = codePresentation(code, preview);
-  return <figure className="blog-code-sample">
-    <figcaption>{label}{shown.collapsible && <span>Excerpt · expand for the complete example</span>}</figcaption>
-    <ScrollableBlogCode label={`${label}${shown.collapsible ? ' excerpt' : ''}`} code={shown.preview} />
-    {shown.collapsible && <details className="blog-full-code">
-      <summary>Show complete example · {shown.full.split('\n').length} lines</summary>
-      <ScrollableBlogCode label={`${label} complete example`} code={shown.full} />
-    </details>}
-    {note && <p className="blog-code-note"><strong>What to check:</strong> {note}</p>}
-  </figure>;
-}
-
 function BlogsPage({ blogs, selectedId, sectionId }: {
   blogs: Blog[]; selectedId?: string; sectionId?: string;
 }) {
@@ -1171,25 +1041,15 @@ function StudyAppContent({
     (count, chapter) => count + chapter.questions.length,
     0,
   );
-  const drillChapter = {
-    id: 'code-drills',
-    title: 'Code decision drills',
-    quiz: challenges.map((item) => ({
-      ...item,
-      question: `${item.title}: ${item.prompt}`,
-    })),
-  };
-  const checkpoints = [
-    ...chapters,
-    ...Object.entries(referenceData.quizzes || {}).map(([tab, quiz]) => ({ id: `sql-file-ops/${tab}`, quiz })),
-    ...issueSections,
-    ...scenarios,
-    drillChapter,
-    ...lessons.map((lesson) => ({
-      id: `lesson-${lesson.id}`,
-      quiz: lessonQuiz(lesson, chapters),
-    })),
-  ];
+  const drillChapter = drillCheckpoint(challenges);
+  const checkpoints = studyCheckpoints({
+    chapters,
+    referenceQuizzes: referenceData.quizzes,
+    issueSections,
+    scenarios,
+    drill: drillChapter,
+    lessons,
+  });
   const setMode = (next: string) => {
     window.location.hash =
       next === 'Home'
@@ -1819,6 +1679,9 @@ function StudyAppContent({
                 <a href="mailto:gajedertyagi.tyagi@gmail.com?subject=learn-ibmi%20feedback&body=Please%20share%20your%20feedback%20about%20learn-ibmi%3A%0A%0A">
                   Send feedback
                 </a>
+                {' · '}
+                {/* oxlint-disable-next-line next/no-html-link-for-pages -- The privacy page is generated static HTML outside the client router. */}
+                <a href="/privacy/">Privacy</a>
               </p>
             </div>
           </footer>
