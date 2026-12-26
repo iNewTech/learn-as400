@@ -1698,3 +1698,30 @@ summary::-webkit-details-marker {
 .reference-answer > p { max-width:75ch; line-height:1.75; margin:14px 0; }
 .reference-tabs a { text-align:center; text-decoration:none; }
 .error-card pre { overflow-x:auto; white-space:pre; max-width:100%; padding:16px; background:#12243d; color:#eaf3ff; border-radius:6px; }
+
+/* AI track entry points: the sidebar index, the landing card and the states
+   shown before the track's chunk (and its own ai-track.css) has loaded. */
+.ai-sidebar .nav-number { display: flex; align-items: center; height: 1.4em; }
+.ai-sidebar .nav-number svg { display: block; flex-shrink: 0; }
+.ai-nav-link--passed .nav-number { color: #7fd1a9; }
+.ai-nav-link--open .nav-number { color: #9cc7ff; }
+.ai-nav-link--locked { color: #93a4bb; }
+.ai-nav-link--locked .nav-number { color: #7d8ea6; }
+.landing-ai { margin: 22px 0 0; }
+.landing-ai-card { display: flex; align-items: center; gap: 18px; min-width: 0; padding: 20px 24px; border: 1px solid #b9d3f1; border-left: 4px solid #2866ba; border-radius: 10px; background: linear-gradient(100deg, #eaf3ff 0%, #fff 70%); color: #193b68; }
+.landing-ai-card:hover { border-color: #8fb6e6; box-shadow: 0 8px 22px rgba(33, 79, 132, .08); }
+.landing-ai-icon { display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; border-radius: 9px; background: #12243b; color: #9dc6f7; }
+.landing-ai-copy { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.landing-ai-copy .landing-card-kicker { margin: 0; color: #2866ba; }
+.landing-ai-copy strong { font-size: clamp(18px, 2.2vw, 22px); line-height: 1.3; letter-spacing: -.3px; }
+.landing-ai-copy small { color: #52677f; font-size: 14px; line-height: 1.55; }
+.landing-ai-action { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; padding: 10px 14px; border-radius: 6px; background: #1c5fbf; color: #fff; font-size: 14px; font-weight: 600; }
+.landing-ai-card:hover .landing-ai-action { background: #134f9f; }
+.ai-track-loading, .ai-track-reload { padding: 28px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.ai-track-loading p:last-child { margin: 0; color: #52677d; }
+.ai-track-reload { display: grid; justify-items: start; gap: 14px; }
+.ai-track-reload p { margin: 0; color: #24364f; }
+@media (max-width: 767px) {
+  .landing-ai-card { flex-direction: column; align-items: flex-start; padding: 18px; }
+  .landing-ai-action { justify-content: center; width: 100%; }
+}

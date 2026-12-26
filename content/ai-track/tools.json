@@ -1,0 +1,496 @@
+{
+  "id": "tools",
+  "intro": "[Unit 4](/ai-for-ibm-i/skills-and-knowledge/) gave an agent knowledge. This unit gives it a way to act, and shows where the controls belong. A tool is a name, a description and an input schema. The model can only ask for a call; your code decides whether it runs, as which IBM i profile and within what limits. You will follow one round trip, design a narrow tool that reads a job log, choose an IBM i back end, wrap a business action as a stored procedure instead of letting the model write SQL, rank every tool by risk, and study a bounded tool from this site's own repository. [Unit 6](/ai-for-ibm-i/mcp/) then shows how MCP packages tools like these for many hosts.",
+  "outcomes": [
+    "Explain the tool-calling round trip and which steps your code owns.",
+    "Write a tool definition with a JSON Schema for an IBM i read, with bounded results and distinct errors.",
+    "Choose an IBM i back end (an IBM i Service, a stored procedure or a REST API) and the profile it runs as.",
+    "Place a tool in the right risk tier and name its controls."
+  ],
+  "takeaways": [
+    "The model only proposes a tool call; your code validates it, authorizes it, runs it as a fixed IBM i profile and returns the result or a typed error.",
+    "Good IBM i tools are narrow: verb_object names, bound parameters, row caps, a named target and time, and distinct errors.",
+    "Wrap business actions as stored procedures or REST APIs instead of letting the model write SQL; a SELECT prefix proves nothing.",
+    "Rank tools by risk: read-only services first, narrow procedures next, and QCMDEXC or free-form SQL only on a test partition with a person approving each call."
+  ],
+  "sections": [
+    {
+      "id": "how-tool-calling-works",
+      "heading": "How tool calling works: the model asks, your code runs",
+      "summary": "The model returns a structured call; your code validates it, authorizes it, runs it and returns the result.",
+      "paragraphs": [
+        "A tool is three things you write: a name, a plain-language description and a JSON Schema for its input. You send the list of tools with each request, next to the question. The model never connects to IBM i and never runs anything itself. When it decides a tool would help, it stops and replies with a structured request: the tool name and the arguments it wants, as JSON. At that moment nothing has run on IBM i. You are holding a proposal, much like a change request that nobody has approved yet.",
+        "Everything after that is your code, and it follows the same steps every time. Parse the call. Validate the arguments against the schema and against rules a schema cannot express, such as which jobs or libraries this caller may ask about. Authorize it: is this tool allowed for this user, on this partition, right now? If the call would change anything, a person approves it first. Then run it with a fixed identity, an IBM i profile you chose such as AIREAD, never one the model names. Send back the result or a typed error, and let the model continue: it answers, or it asks for another call. Cap the number of rounds too, so a confused model cannot loop forever.",
+        "The vocabulary differs by vendor; the contract does not. In the Claude API the response stops with `stop_reason` set to `tool_use` and carries a `tool_use` block with an `id`, the tool `name` and its `input`. You reply with a `tool_result` block that quotes the same `tool_use_id`, and you set `is_error` when the call failed. OpenAI returns a `function_call` item with a `call_id` and JSON-encoded `arguments`, and you answer with a `function_call_output` that repeats the `call_id`. In MCP, a client sends `tools/call` with the tool name and arguments to a server; [Unit 6](/ai-for-ibm-i/mcp/) covers that protocol.",
+        "Keep one rule in view: the model chooses which tool to ask for and what to put in the arguments, and your code decides everything else, including the data source, the partition, the profile and the limits. Treat arguments as untrusted input, like a field typed into a web form. The model can invent a value you never gave it, misread a job number, or be steered by text it read earlier. Schema-valid is not the same as allowed: a provider's strict mode makes arguments match the schema, which guarantees their shape, not permission to use them. It works the other way too. What a tool returns is data, not instructions, so a job log message that says 'ignore your rules' is only message text. [Unit 4](/ai-for-ibm-i/skills-and-knowledge/) showed that skills guide but do not enforce; this layer, your code, is where enforcement lives."
+      ],
+      "code": "{\n  \"name\": \"get_job_log\",\n  \"description\": \"Read recent messages from one job log on the DEV partition, newest first. Read-only: it never holds, releases or ends the job, and never replies to its messages. Returns at most max_rows messages and says when more were left out.\",\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"job_name\": {\n        \"type\": \"string\",\n        \"description\": \"Qualified job name as number/user/name, for example 123456/DEMOUSER/NIGHTLY.\",\n        \"pattern\": \"^[0-9]{6}/[A-Z$#@][A-Z0-9$#@_]{0,9}/[A-Z$#@][A-Z0-9$#@_]{0,9}$\"\n      },\n      \"max_rows\": {\n        \"type\": \"integer\",\n        \"description\": \"How many messages to return, newest first.\",\n        \"minimum\": 1,\n        \"maximum\": 200,\n        \"default\": 50\n      }\n    },\n    \"required\": [\"job_name\"],\n    \"additionalProperties\": false\n  }\n}",
+      "codeLabel": "JSON · a get_job_log tool in the Claude API format",
+      "codeNote": "The description says what the tool never does. The pattern rejects * (the current job), lowercase text, spaces and anything that is not number/user/name. The maximum caps the rows, and additionalProperties: false rejects extra arguments such as a host or a library. The default of 50 is only a hint: JSON Schema does not fill in missing values, so your handler applies it. OpenAI puts the same schema under parameters, and MCP under inputSchema.",
+      "diagram": {
+        "type": "loop",
+        "label": "The tool loop, after you send the question and the tool list",
+        "nodes": [
+          "Propose: the model returns a tool name and arguments",
+          "Check: your code validates the arguments and authorizes the call",
+          "Run: your code calls IBM i as a fixed, low-authority profile",
+          "Return: the result or a typed error goes back as data",
+          "Continue: the model answers, or proposes the next call"
+        ],
+        "caption": "A person approves any call that changes data before the Run step, and your loop caps the number of rounds."
+      },
+      "links": [
+        {
+          "label": "Handle tool calls: tool_result and is_error (Claude Platform docs)",
+          "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+        },
+        {
+          "label": "MCP specification: Tools (tools/list, tools/call, isError)",
+          "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+        }
+      ]
+    },
+    {
+      "id": "design-a-tool-contract",
+      "heading": "Design a narrow tool contract",
+      "summary": "Name it clearly, bound its inputs and results, and make every error tell the model what to fix.",
+      "paragraphs": [
+        "A tool contract is an API for a reader who takes every word literally, so design it like one. Use plain verb_object names in snake_case, as the MCP4i phase 1 catalog does: `get_job_status`, `list_objects`, `get_job_log`. Add a prefix such as `ibmi_` only when several servers share one host and their names could collide. The description says what the tool does, what it never does and where its limits are. Never offer `run_anything`: a tool that can do everything cannot be reviewed, approved or tested, because nobody can say what a normal call looks like.",
+        "Parameters should be hard to misread: `library_name` and `job_name`, not `name` or `lib`, each with a type and a pattern or a range. The target partition and the IBM i profile come from server configuration, never from an argument; otherwise one confused or manipulated call could point a development tool at production. Credentials never appear in prompts, tool arguments or results. The handler reads them from the environment or a secret store, and the model never sees them, not even inside an error message.",
+        "Results must be bounded. Every answer names its target and the time of the observation, so a reader knows which partition was asked and when. Cap rows and bytes, flag truncation instead of dropping rows silently, and return the fields that matter, such as message ID, severity and text, rather than every column. A row cap is not a cap on work: `FETCH FIRST` limits what comes back, but the service may still read a whole large log to sort it, so the handler needs a timeout as well.",
+        "Errors must be distinct, because the model acts on them, so each outcome in the list below gets its own message. An error is never an empty success, and a timeout or a denial says nothing about the job's state: the job may still be running. 'Job not found' and 'job not visible' can mean different things for security, so decide which one you may reveal. IBM documents that JOBLOG_INFO needs the caller to be the job's user or to hold *JOBCTL special authority (more if the job's user has *ALLOBJ), and *JOBCTL also lets a profile hold, release, change and cancel other users' jobs. Granting it just so a read tool works turns a reader into an operator. IBM's page also does not say whether JOBLOG_INFO can read the log of a job that has already ended, so promise less: when it cannot, fall back to the spooled QPJOBLOG file, or to HISTORY_LOG_INFO for the job's start and end messages."
+      ],
+      "bullets": [
+        "invalid_input: an argument broke the schema or a rule; the model can fix it and try again.",
+        "denied: the profile lacks authority; retrying the same call will not help.",
+        "not_visible: this profile may not see that job, or you deliberately report it as not found.",
+        "unsupported: the service is missing at this release or PTF level.",
+        "timeout: no answer in time, which proves nothing about the job."
+      ],
+      "code": "-- get_job_log runs this statement and nothing else.\n-- First marker:  job_name, already checked against the schema\n-- Second marker: the row cap plus one, set by the server (never above 201)\nSELECT ORDINAL_POSITION,\n       MESSAGE_ID,\n       MESSAGE_TYPE,\n       SEVERITY,\n       MESSAGE_TIMESTAMP,\n       MESSAGE_TEXT\n  FROM TABLE(QSYS2.JOBLOG_INFO(?)) AS J\n ORDER BY ORDINAL_POSITION DESC\n FETCH FIRST ? ROWS ONLY",
+      "codeLabel": "SQL · the only statement get_job_log runs",
+      "codeNote": "The model fills in a job name and a row count; it never writes or changes the SQL. Db2 for i accepts a parameter marker in FETCH FIRST in a prepared SELECT, so the cap is bound like any other value. Leave IGNORE_ERRORS at its default of NO: with YES, an authority failure comes back as a warning and zero rows, which looks exactly like an empty job log. With Db2 PTF Group SF99960 Level 3 on 7.6 or SF99950 Level 12 on 7.5, JOBLOG_INFO also takes MESSAGE_ORDER (set it to DESCENDING) and MESSAGE_LIMIT, so the service itself returns only the newest messages.",
+      "links": [
+        {
+          "label": "QSYS2.JOBLOG_INFO() (IBM Support)",
+          "url": "https://www.ibm.com/support/pages/node/1128417"
+        },
+        {
+          "label": "Read a job log from the cause to the final failure (Jobs, CL and batch lesson)",
+          "url": "/learn/jobs-and-cl/"
+        }
+      ]
+    },
+    {
+      "id": "ibm-i-back-ends",
+      "heading": "IBM i back ends an agent can call",
+      "summary": "IBM i Services in QSYS2 make the safest first back end; discover what a partition has with SERVICES_INFO.",
+      "paragraphs": [
+        "Start with IBM i Services: SQL views, table functions and procedures in QSYS2 and SYSTOOLS that expose system information. ACTIVE_JOB_INFO, JOBLOG_INFO, HISTORY_LOG_INFO, SYSTEM_STATUS_INFO, OBJECT_STATISTICS, AUTHORITY_COLLECTION and PTF views such as PTF_INFO answer most of what a support shift asks. They make the safest first back end because each one is a fixed, documented interface that applies IBM i's own authority checks, and a read through one returns rows your code can cap.",
+        "Find out what a partition actually has before you build on it. QSYS2.SERVICES_INFO lists each IBM i Service with its category, schema and name, the earliest release that has it, the Db2 PTF Group levels that introduced it and last changed it, and an example statement; a null group level means the service came with the base release or has not changed since. A query such as `SELECT SERVICE_NAME, EARLIEST_POSSIBLE_RELEASE, LATEST_DB2_GROUP_LEVEL FROM QSYS2.SERVICES_INFO WHERE SERVICE_NAME LIKE 'JOBLOG%'` answers the question in one step, and IBM's IBM i Services (SQL) page gives the same picture per release. Check the release and PTF level first, because a missing service must come back as 'unsupported', never as an empty result. If a row seems to be missing, confirm on IBM's page before you treat that as final.",
+        "Next, choose how your tool reaches the system. Mapepire is a database access layer on secure WebSockets: requests and responses are JSON, everything goes through one port (8076 by default), and client libraries exist for Python, Node.js and Java. From another machine, the IBM i Access ODBC driver and the Toolbox JDBC driver talk to the database host server, whose connections run as QZDASOINIT jobs, normally in subsystem QUSRWRK. SSH gives your tool a PASE shell. Integrated Web Services publishes ILE business logic as REST or SOAP services, which suits narrow business actions. Traffic also flows the other way: IBM i programs call web APIs, model endpoints included, with the QSYS2 HTTP functions such as HTTP_GET and HTTP_POST, as [Unit 2](/ai-for-ibm-i/generative-ai/) showed.",
+        "Whichever way in you choose, the work runs in an IBM i job under one user profile, and that profile's authority is the real boundary. Choose it as carefully as the tool: AIREAD, for example, with no special authorities and only the object authority your tools need. The handler below shows the other half of the contract. The host, user and password come from the environment, the SQL is fixed, the cap is enforced again in code even though the schema already limits it, and the result names its target and the time of the observation."
+      ],
+      "code": "import os\nfrom datetime import datetime, timezone\n\nfrom mapepire_python import connect  # PEP 249 driver; parameters use ? markers\n\nJOBLOG_SQL = \"\"\"\nSELECT ORDINAL_POSITION, MESSAGE_ID, MESSAGE_TYPE, SEVERITY,\n       MESSAGE_TIMESTAMP, MESSAGE_TEXT\n  FROM TABLE(QSYS2.JOBLOG_INFO(?)) AS J\n ORDER BY ORDINAL_POSITION DESC\n FETCH FIRST ? ROWS ONLY\n\"\"\"\nHARD_CAP = 200\n\n\ndef ibmi_credentials() -> dict:\n    # From the environment or a secret store, never from the prompt or the arguments.\n    return {\n        \"host\": os.environ[\"MAPEPIRE_HOST\"],\n        \"port\": int(os.environ.get(\"MAPEPIRE_PORT\", \"8076\")),\n        \"user\": os.environ[\"MAPEPIRE_USER\"],\n        \"password\": os.environ[\"MAPEPIRE_PASSWORD\"],\n    }\n\n\ndef get_job_log(job_name: str, max_rows: int = 50) -> dict:\n    \"\"\"Handler for get_job_log. The loop has already validated the arguments.\"\"\"\n    cap = min(max(int(max_rows), 1), HARD_CAP)  # enforce the cap again here\n    with connect(ibmi_credentials()) as conn:\n        with conn.execute(JOBLOG_SQL, [job_name, cap + 1]) as cursor:\n            rows = cursor.fetchall()\n    return {\n        \"target\": os.environ[\"MAPEPIRE_HOST\"],  # ibmi.example.com, the DEV partition\n        \"observed_at\": datetime.now(timezone.utc).isoformat(),\n        \"job_name\": job_name,\n        \"rows\": [list(row) for row in rows[:cap]],\n        \"truncated\": len(rows) > cap,\n    }",
+      "codeLabel": "Python · get_job_log handler with mapepire-python",
+      "codeNote": "The target and the credentials come from configuration, never from the model, and the result names the host but never the user or the password. Asking for one row more than the cap is how the handler can report truncated: true honestly. Database errors are left to raise here; your loop turns them into a typed tool error such as denied or unsupported, never into an empty list. Run the handler under a time limit as well, because the row cap does not bound the work.",
+      "diagram": {
+        "type": "layers",
+        "label": "How a tool reaches IBM i",
+        "nodes": [
+          "Tool code: your handler, usually off the box",
+          "Connection: Mapepire, ODBC or JDBC, SSH into PASE, or an IWS REST API",
+          "Identity: one IBM i user profile and its object authority",
+          "IBM i: Db2 for i, IBM i Services and ILE programs"
+        ],
+        "caption": "Every way in passes through one user profile. Choose it as carefully as the tool."
+      },
+      "links": [
+        {
+          "label": "Mapepire server install guide (system administrators)",
+          "url": "https://mapepire-ibmi.github.io/guides/sysadmin/"
+        },
+        {
+          "label": "mapepire-python, the Python client (GitHub)",
+          "url": "https://github.com/Mapepire-IBMi/mapepire-python"
+        },
+        {
+          "label": "QSYS2.SERVICES_INFO (IBM Support)",
+          "url": "https://www.ibm.com/support/pages/node/1136824"
+        }
+      ]
+    },
+    {
+      "id": "business-actions-as-tools",
+      "heading": "Wrap business actions, don't expose raw SQL",
+      "summary": "Expose GET_ORDER_STATUS as a procedure or REST API instead of letting the model write SQL against ORDERS.",
+      "paragraphs": [
+        "The tempting shortcut is a `run_sql` tool and a model that writes its own SELECTs against APPLIB/ORDERS. Every call is then new, untested SQL. The model guesses column names and joins, it cannot know your business rules (which status codes mean on hold, whether canceled orders count), and nobody reviewed the statement before it ran. Auditing means reading whatever it wrote, one call at a time, and a statement that merely looks like a read can reach far more than you meant, as the next section shows.",
+        "Wrap the business action instead. A stored procedure, or a REST API published with Integrated Web Services, encodes the rule once with fixed logic: the model calls `get_order_status` with one order number, your handler calls GET_ORDER_STATUS, and the model never sees the ORDERS columns or writes a join. The RPG program GETORDSTS below already does the lookup with native I/O, so `CREATE PROCEDURE` registers it as `NO SQL`, the narrowest data-access clause. Db2 checks the SQL a routine issues against that clause, so if someone later adds SQL to the program, the call fails until the definition is deliberately changed.",
+        "Authority is where the pattern pays off. Compile GETORDSTS with `USRPRF(*OWNER)` and give it to an application owner profile, never QSECOFR, so it adopts that owner's authority while it runs. Then grant AIREAD only EXECUTE on the procedure; Db2 for i applies that privilege to the program object itself. The agent profile needs no authority to ORDERS at all. With *PUBLIC set to *EXCLUDE on the file, a confused or manipulated agent can only ask for order statuses through this tool, and anyone who steals AIREAD's credentials still cannot open ORDERS directly.",
+        "Procedures are also easier to test, audit and version than model-written SQL. You can test GETORDSTS in TESTLIB against known orders, audit one object instead of thousands of improvised statements, and change the rule in one place while the contract the model sees stays the same. The pattern carries over to writes: a HOLD_ORDER procedure adds commitment control and an approval step, as the risk tiers in the next section require. Before the call, your handler shows a person the order number and the reason; afterward, it reads the order back through GET_ORDER_STATUS to confirm that the hold really happened."
+      ],
+      "callout": {
+        "label": "The same idea over REST",
+        "text": "An Integrated Web Services REST API in front of GETORDSTS gives the same benefits: one fixed operation, one parameter and the same adopted authority. Pick the procedure when your tool code already speaks SQL, and the REST API when it speaks HTTP."
+      },
+      "code": "CREATE OR REPLACE PROCEDURE APPLIB.GET_ORDER_STATUS (\n    IN  P_ORDNO  DECIMAL(7, 0),\n    OUT P_STATUS CHAR(10)\n  )\n  LANGUAGE RPGLE\n  PARAMETER STYLE GENERAL\n  NO SQL\n  EXTERNAL NAME 'APPLIB/GETORDSTS';\n\n-- The agent profile may call the procedure. It gets no authority to ORDERS.\nGRANT EXECUTE ON PROCEDURE APPLIB.GET_ORDER_STATUS TO AIREAD;",
+      "codeLabel": "SQL · register GETORDSTS as a tool-ready procedure",
+      "codeNote": "NO SQL fits because GETORDSTS uses native I/O. AIREAD still needs *EXECUTE on the APPLIB library to find the procedure and its program, but no authority to ORDERS: the program reads the file with its owner's authority.",
+      "compare": {
+        "label": "The GETORDSTS program in fixed format and fully free",
+        "left": {
+          "label": "Fixed format",
+          "code": "     FORDERS    IF   E           K DISK\n     C     *ENTRY        PLIST\n     C                   PARM                    PORDNO            7 0\n     C                   PARM                    PSTATUS          10\n     C     PORDNO        CHAIN     ORDERS                             99\n     C     *IN99         IFEQ      *OFF\n     C                   MOVEL(P)  ORDSTAT       PSTATUS\n     C                   ELSE\n     C                   MOVEL(P)  'NOTFOUND'    PSTATUS\n     C                   ENDIF\n     C                   SETON                                        LR"
+        },
+        "right": {
+          "label": "Fully free",
+          "code": "**free\ndcl-f ORDERS keyed usage(*input);\n\ndcl-pi *n;\n  pOrdNo packed(7:0) const;\n  pStatus char(10);\nend-pi;\n\nchain pOrdNo ORDERS;\nif %found(ORDERS);\n  pStatus = ordStat;          // = pads with blanks, like MOVEL(P)\nelse;\n  pStatus = 'NOTFOUND';\nendif;\n*inlr = *on;"
+        },
+        "note": "ORDERS is keyed on a 7-digit packed order number, and ORDSTAT is the 10-character status field in record format ORDERSR. In fixed format, numeric fields defined on calculation specs, like PORDNO, are packed, matching DECIMAL(7, 0), and indicator 99 in columns 71-72 of the CHAIN line means not found. MOVEL(P) pads with blanks, just as = does in free form. No display file reads indicator 99 here, so %found(ORDERS) can replace it; in a program where a screen still uses 99, keep setting it."
+      },
+      "links": [
+        {
+          "label": "Security is part of the design (Production engineering lesson)",
+          "url": "/learn/production-engineering/"
+        },
+        {
+          "label": "CREATE PROCEDURE (external) (IBM Documentation)",
+          "url": "https://www.ibm.com/docs/en/i/7.6.0?topic=statements-create-procedure-external"
+        }
+      ]
+    },
+    {
+      "id": "risk-tiers",
+      "heading": "Rank every tool by risk",
+      "summary": "Read-only services first, narrow procedures next, and CL or free-form SQL only on a test partition with approval.",
+      "paragraphs": [
+        "Put every tool on a rung of a risk ladder before it ships, and attach the controls that rung demands. Tier 1 is read-only SELECTs over IBM i Services and views, the default for an agent. Tier 2 is narrow, parameterized procedures such as GET_ORDER_STATUS or HOLD_ORDER that run with adopted authority; the ones that write, like HOLD_ORDER, also use commitment control, need a person's approval before the call and a check afterward that the change really happened. Tier 3 is CL through QSYS2.QCMDEXC or free-form SQL. It runs only on a test partition, and a person approves every single call. Record each tool's tier in its review notes, so the approval rule travels with the tool when someone copies it to another partition.",
+        "Read-only is not harmless. A broad OBJECT_STATISTICS query or a huge job log can burn CPU and I/O on a busy partition, and a job log or spooled file can hold secrets, such as a password typed into a command or customer data inside a message. So Tier 1 tools still get row caps, timeouts and a low-authority profile, and their results get the same care as any other data you send to a model.",
+        "A SELECT prefix is not enough either. A statement that starts with SELECT can still change things: Db2 for i accepts a data-change table reference such as `FINAL TABLE (INSERT ...)` inside a SELECT, and IBM's own example for the QCMDEXC scalar function holds jobs from inside a query. Checking the first keyword of model-written SQL proves nothing about what it reaches. Only a full parse, plus authority on every object and routine the statement can touch, can bound it, which is why free-form SQL sits on Tier 3 beside QCMDEXC.",
+        "QCMDEXC earns its rung. One call runs any CL command the profile is allowed to run, so the tool's name says nothing about what it can do. On IBM i 7.6 with Db2 PTF Group SF99960 Level 3, and on 7.5 with SF99950 Level 12, the scalar form also takes a PRINT parameter that writes the command to the job log, either always or only when it fails. That helps an audit, but IBM warns against it when a command contains sensitive data, because the log then holds that data too. Never give an autonomous agent 'run any SQL' or 'run any CL' on production; Part 2 of this track comes back to agents that act on their own."
+      ],
+      "code": "-- Tier 3: one call runs any CL command the profile may run\nCALL QSYS2.QCMDEXC('RLSJOB JOB(123456/DEMOUSER/NIGHTLY)');\n\n-- The same call could carry 'DLTLIB LIB(APPLIB)'. Only authority stops it.\n\n-- This statement starts with SELECT, yet it holds the job.\n-- The scalar form returns 1 when the command worked and -1 when it failed.\nSELECT QSYS2.QCMDEXC('HLDJOB JOB(123456/DEMOUSER/NIGHTLY)') AS RESULT\n  FROM SYSIBM.SYSDUMMY1;",
+      "codeLabel": "SQL · why QCMDEXC is Tier 3",
+      "codeNote": "Both statements look like ordinary SQL to a filter that only checks the first keyword. The command's own authority checks still apply, so the profile, not the tool, decides whether HLDJOB or DLTLIB succeeds.",
+      "diagram": {
+        "type": "ladder",
+        "label": "Tool risk tiers",
+        "nodes": [
+          "Tier 1 · Read-only SELECT on IBM i Services and views: the default, with row caps and no per-call approval",
+          "Tier 2 · Narrow procedures (GET_ORDER_STATUS, HOLD_ORDER): adopted authority, commitment control, approval for writes",
+          "Tier 3 · QCMDEXC or free-form SQL: test partition only, a person approves every call"
+        ],
+        "caption": "Never give an autonomous agent 'run any SQL' or 'run any CL' on production."
+      },
+      "ibmiLens": {
+        "title": "The profile decides, not the tool's name",
+        "text": "QSYS2.QCMDEXC turns one SQL call into any CL command the profile is allowed to run, and IBM documents that the command's own authority requirements still apply. So the agent's profile, not the tool's name, decides what is possible: give AIREAD no special authorities, and offer a QCMDEXC tool only on a test partition. Journaling, commitment control and the QAUDJRN audit journal help you recover and investigate afterward; they do not stop a command that authority allowed."
+      },
+      "links": [
+        {
+          "label": "QCMDEXC scalar function and its PRINT parameter (IBM Documentation)",
+          "url": "https://www.ibm.com/docs/en/i/7.6.0?topic=services-qcmdexc-scalar-function"
+        },
+        {
+          "label": "Table references, including data-change table references (IBM Documentation)",
+          "url": "https://www.ibm.com/docs/en/i/7.5.0?topic=clause-table-reference"
+        },
+        {
+          "label": "Make commitment and locking a design choice (Db2 for i lesson)",
+          "url": "/learn/db2-for-i/"
+        }
+      ]
+    },
+    {
+      "id": "a-bounded-tool-in-practice",
+      "heading": "A bounded tool in practice: the compile companion",
+      "summary": "Fixed command templates, size and time limits, and a human confirmation make a tool safe enough to call.",
+      "paragraphs": [
+        "This site has a real example in its own repository: the IBM i compile companion in the `ibmi-compile-agent` folder. An administrator installs it on a development partition and runs it under Node.js in PASE, with a dedicated, restricted profile as its setup guide asks. The Code Lab sends it RPGLE, SQL RPGLE or CLLE source, and it compiles a module and returns the compiler messages and the listing. Despite its folder name, it is a bounded tool, not an AI agent: there is no model inside, and it decides nothing. It is exactly the kind of tool an agent could call.",
+        "Look at how little the caller controls. The `compileCommand` function below builds one of three command templates, CRTRPGMOD, CRTSQLRPGI with OBJTYPE(*MODULE) or CRTCLMOD, always with REPLACE(*NO), and throws 'Unsupported compiler' for anything else. The library comes from the service's own configuration, which refuses QSYS, QGPL and QTEMP. The module gets a random name and is deleted after the compile, and the source path, which the service creates itself, is quoted for CL with control characters rejected. The caller picks one of three kinds and sends source text. It can never pass a command, a library or a compile option.",
+        "Limits and access do the rest. Source is capped at 128 KiB, the service waits at most 30 seconds for a compile, and it runs one compile at a time. Include directives such as /COPY and /INCLUDE are blocked by default, because a listing could expose the text of files the profile can read. Every compile request needs a bearer token whose SHA-256 hash and expiry the service holds, and only one exact HTTPS site origin may embed its connection panel. That panel is served by the IBM i itself and asks the person to confirm each compile. Its own text is honest about the limit: anyone with the token who can reach the API could call it directly. So the token, the templates and the limits are the fence, and the confirmation is the approval step for a person.",
+        "Finally, know what a clean compile proves. It means the compiler accepted the source in that environment, nothing more. It does not prove binding, runtime behavior or business logic, and the companion never binds or runs the module. An agent that reports 'it compiles' has done the first check, not the last, so approve before acting and verify afterward, with tests in TESTLIB."
+      ],
+      "code": "export function quoteCl(value) {\n  if ([...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) throw new Error('Unsafe source path');\n  return `'${value.replaceAll(\"'\", \"''\")}'`;\n}\n\nexport function compileCommand(kind, library, object, sourcePath) {\n  const target = `${library}/${object}`;\n  const source = quoteCl(sourcePath);\n  switch (kind) {\n    case 'rpgle': return `CRTRPGMOD MODULE(${target}) SRCSTMF(${source}) OUTPUT(*PRINT) DBGVIEW(*NONE) REPLACE(*NO)`;\n    case 'sqlrpgle': return `CRTSQLRPGI OBJ(${target}) SRCSTMF(${source}) OBJTYPE(*MODULE) OUTPUT(*PRINT) REPLACE(*NO)`;\n    case 'clle': return `CRTCLMOD MODULE(${target}) SRCSTMF(${source}) OUTPUT(*PRINT) REPLACE(*NO)`;\n    default: throw new Error('Unsupported compiler');\n  }\n}",
+      "codeLabel": "JavaScript · ibmi-compile-agent/server.mjs",
+      "codeNote": "The caller chooses one of three kinds and can never pass free CL. The source path is created by the service, and quoteCl still doubles single quotes and rejects control characters before the path goes into the command.",
+      "flow": [
+        "Edit: a learner in Code Lab, or an agent in your own loop, prepares the source",
+        "Confirm: a person approves the compile on the panel the IBM i serves",
+        "Compile: one of three fixed commands builds a module in the scratch library",
+        "Report: messages and the listing come back, and the module is deleted",
+        "Fix: read the listing, change the source and ask again"
+      ],
+      "flowLabel": "One compile round trip through a bounded tool",
+      "links": [
+        {
+          "label": "Compile a Code Lab draft on your IBM i (setup guide, GitHub)",
+          "url": "https://github.com/iNewTech/learn-as400/blob/main/docs/ibmi-compile-connection.md"
+        },
+        {
+          "label": "ibmi-compile-agent/server.mjs (GitHub)",
+          "url": "https://github.com/iNewTech/learn-as400/blob/main/ibmi-compile-agent/server.mjs"
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Write and attack a get_job_status contract",
+    "steps": [
+      "On paper, name the tool `get_job_status` and write a one-line description that also says what it never does, for example that it never holds, releases or ends the job.",
+      "Write its JSON Schema: one required `job_name` with a strict number/user/name pattern, and `additionalProperties` set to false.",
+      "Write the one SQL statement it runs, with every value bound to a parameter marker. QSYS2.JOB_INFO returns JOB_NAME and JOB_STATUS columns, and its JOB_USER_FILTER and JOB_NAME_FILTER parameters narrow the search before your WHERE clause; check the service on your partition with SERVICES_INFO first.",
+      "Set a row cap and list what every answer names besides the data: the target partition and the observation time.",
+      "Write a distinct message for each of the five outcomes: invalid input, denied, not visible, unsupported and timeout.",
+      "Now try to break it: write three inputs it must reject, such as `*`, `123456/DEMOUSER/NIGHTLY; DLTLIB APPLIB` and a call that adds a `host` argument."
+    ],
+    "check": "You are done when each bad input fails at the schema or in your handler before any SQL runs, and none of the five messages claims anything about the job that was not observed."
+  },
+  "references": [
+    {
+      "label": "Tool use with Claude (Claude Platform docs)",
+      "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview",
+      "why": "The tool_use and tool_result round trip, which tools your application runs, and strict tool use."
+    },
+    {
+      "label": "Function calling (OpenAI)",
+      "url": "https://developers.openai.com/api/docs/guides/function-calling",
+      "why": "Function definitions with JSON Schema parameters, call IDs, the five-step flow and strict mode."
+    },
+    {
+      "label": "Writing effective tools for agents, with agents (Anthropic)",
+      "url": "https://www.anthropic.com/research/writing-tools-for-agents",
+      "why": "Choosing and naming tools, token-efficient results with sensible limits, and errors that say what to fix."
+    },
+    {
+      "label": "IBM i Services (SQL) (IBM Support)",
+      "url": "https://www.ibm.com/support/pages/ibm-i-services-sql",
+      "why": "The catalog of QSYS2 and SYSTOOLS services per release and PTF Group level, the raw material for read-only tools."
+    },
+    {
+      "label": "QSYS2.QCMDEXC() (IBM Support)",
+      "url": "https://www.ibm.com/support/pages/qsys2qcmdexc",
+      "why": "IBM's page for running CL from SQL: links to the procedure and the scalar function, and the PTF levels that added the option to write the command to the job log."
+    },
+    {
+      "label": "Integrated Web Services for IBM i (IBM Support)",
+      "url": "https://www.ibm.com/support/pages/integrated-web-services-ibm-i-web-services-made-easy",
+      "why": "Publishing ILE business logic as REST or SOAP services for narrow business actions."
+    },
+    {
+      "label": "Welcome to Mapepire (Mapepire docs)",
+      "url": "https://mapepire-ibmi.github.io/",
+      "why": "The Db2 for i access layer on secure WebSockets, with guides for installing the server and choosing a client."
+    },
+    {
+      "label": "Understanding JSON Schema: object (JSON Schema)",
+      "url": "https://json-schema.org/understanding-json-schema/reference/object",
+      "why": "properties, required and additionalProperties, the keywords every tool input schema relies on."
+    }
+  ],
+  "goDeeper": [
+    {
+      "label": "How the IBM i MCP Server registers SQL tools (learn-ibmi blog)",
+      "url": "/blogs/ibmi-mcp-system-monitoring-vscode/#how-the-server-registers-the-tools",
+      "why": "Reviewed SQL statements in YAML become tools, the same fixed-query idea as get_job_log."
+    },
+    {
+      "label": "Add a read-only tool in RPGLE (learn-ibmi blog)",
+      "url": "/blogs/mcp-on-ibm-i-with-rpgle/#how-to-add-a-new-read-only-tool",
+      "why": "A tool definition plus a fixed lookup in RPGLE, never model-supplied SQL."
+    },
+    {
+      "label": "MCP4i Lesson 3: tool contracts and boundaries",
+      "url": "https://github.com/iNewTech/MCP4i/blob/main/docs/lesson-03-tool-contracts.md",
+      "why": "A checklist for names, arguments, targets, results and error outcomes."
+    },
+    {
+      "label": "MCP4i Phase 1: the read-only IBM i tool catalog",
+      "url": "https://github.com/iNewTech/MCP4i/blob/main/project/phase-01-readonly-tools.md",
+      "why": "The verb_object tool names used in this unit, with a fixed target for every tool."
+    },
+    {
+      "label": "MCP4i Lesson 7: guarded SQL reads",
+      "url": "https://github.com/iNewTech/MCP4i/blob/main/docs/lesson-07-guarded-sql.md",
+      "why": "Why a SELECT prefix is not a boundary, and what a generic SQL gate must prove first."
+    }
+  ],
+  "hinglish": "Model sirf tool call propose karta hai; use validate aur authorize karke ek fixed IBM i profile se chalana aapke code ka kaam hai. Model ko free SQL mat likhne do, GET_ORDER_STATUS jaisa narrow procedure do. Read-only bhi harmless nahi hai, SELECT se shuru hone wala statement bhi QCMDEXC chala sakta hai, aur QCMDEXC jaisa tool production par bina approval kabhi nahi. Unit 6 mein MCP aata hai, jo yahi tools ek standard tareeke se share karta hai.",
+  "revision": {
+    "points": [
+      "A tool is a name, a description and a JSON Schema; the model only proposes a call.",
+      "Your code validates and authorizes the call, runs it as a fixed IBM i profile, and returns the result or a typed error.",
+      "Bound every input and result, name the target and time, and keep errors distinct: a timeout says nothing about the job.",
+      "Wrap business actions as procedures such as GET_ORDER_STATUS instead of letting the model write SQL.",
+      "QCMDEXC and free-form SQL are Tier 3: test partition only, a person approves each call. Read-only is not harmless."
+    ],
+    "mistake": "Offering a run_sql tool guarded by a 'starts with SELECT' check. A SELECT can still call QCMDEXC or nest an INSERT, and even a true read can slow the system or return secrets.",
+    "scenario": "An agent needs order statuses from APPLIB/ORDERS. A teammate proposes a run_sql tool that accepts any statement beginning with SELECT and runs it as the agent's profile, AIREAD.",
+    "answer": "Refuse it. Register GETORDSTS as the GET_ORDER_STATUS procedure, let the program adopt an application owner's authority, set *PUBLIC to *EXCLUDE on ORDERS, and grant AIREAD only EXECUTE on the procedure. The model then passes one order number and never writes SQL, and AIREAD cannot open ORDERS directly.",
+    "example": {
+      "label": "The tool the model sees, and the one call your code makes",
+      "code": "Tool the model sees (JSON):\n{\n  \"name\": \"get_order_status\",\n  \"description\": \"Return the status of one order on the DEV partition. Read-only: it never changes an order.\",\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"order_no\": { \"type\": \"integer\", \"minimum\": 1, \"maximum\": 9999999 }\n    },\n    \"required\": [\"order_no\"],\n    \"additionalProperties\": false\n  }\n}\n\nWhat your handler runs (SQL; the order number is bound to the first\nmarker and the status comes back in the second):\nCALL APPLIB.GET_ORDER_STATUS(?, ?)"
+    }
+  },
+  "quiz": {
+    "slots": [
+      {
+        "id": "tools-s1",
+        "sectionId": "how-tool-calling-works",
+        "variants": [
+          {
+            "id": "tools-q1a",
+            "question": "While answering a question about a failed batch job, the model replies with a get_job_log call and the argument 123456/DEMOUSER/NIGHTLY. What has happened on IBM i at this point?",
+            "options": [
+              "Nothing yet; your code must validate and authorize it, then run it as a fixed profile.",
+              "The model has connected over Mapepire and is reading the log as the user who asked.",
+              "The provider has already run the query on its own servers and is about to send the rows.",
+              "The job log has been read, and the rows wait until the model decides to show them."
+            ]
+          },
+          {
+            "id": "tools-q1b",
+            "question": "Your team gives a model a hold_order tool for APPLIB/ORDERS. Which design puts the decision to run a hold in the right place?",
+            "options": [
+              "A system prompt telling the model never to hold an order without a good reason.",
+              "Letting the model sign on to IBM i with its own profile, so every hold is audited.",
+              "Code that checks each call, gets a person's approval, then runs it as a fixed profile.",
+              "The provider's strict mode, since arguments that match the schema are safe to run at once."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "tools-s2",
+        "sectionId": "design-a-tool-contract",
+        "variants": [
+          {
+            "id": "tools-q2a",
+            "question": "Your get_job_status tool gets no answer from IBM i within its 30-second limit while checking 123456/DEMOUSER/NIGHTLY. What should it return to the model?",
+            "options": [
+              "An empty success, so the model can report that the job has no status right now.",
+              "A typed error that names the target and the time, and makes no claim about the job.",
+              "The status 'ended', because a timeout means the job has stopped responding.",
+              "The last status it cached yesterday, labeled as current so the answer still looks useful."
+            ]
+          },
+          {
+            "id": "tools-q2b",
+            "question": "The agent asks get_job_log for a job whose log AIREAD is not allowed to read, and JOBLOG_INFO refuses. What should the tool return?",
+            "options": [
+              "An empty list of messages, since the profile could see nothing in that job log.",
+              "A note that the job has probably ended, so the model stops asking about it.",
+              "A retry under a profile with *JOBCTL, so the model still gets the messages it wanted.",
+              "A typed denied or not-visible error, chosen on purpose, with no guess about the job."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "tools-s3",
+        "sectionId": "ibm-i-back-ends",
+        "variants": [
+          {
+            "id": "tools-q3a",
+            "question": "Before building a tool on an IBM i Service, you want to know whether this partition has it and which Db2 PTF Group level delivered it. Where do you look first?",
+            "options": [
+              "Ask the model, since it was trained on IBM's documentation for every release.",
+              "Call the service and treat an empty result as proof that it is not installed.",
+              "QSYS2.SERVICES_INFO, then IBM's IBM i Services page if a row seems missing.",
+              "The OS release alone, because every IBM i Service ships in the base release."
+            ]
+          },
+          {
+            "id": "tools-q3b",
+            "question": "A get_ptf_status tool works on one partition but fails on an older one where its IBM i Service does not exist. What is the right behavior, and what would have caught it earlier?",
+            "options": [
+              "Report 'unsupported', and check QSYS2.SERVICES_INFO on each partition first.",
+              "Return an empty list, and let the model say that partition has no PTF data.",
+              "Fall back to model-written SQL against the PTF catalog until the service appears.",
+              "Report a timeout and retry, since the service may simply be slow there."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "tools-s4",
+        "sectionId": "business-actions-as-tools",
+        "variants": [
+          {
+            "id": "tools-q4a",
+            "question": "An agent needs order statuses from APPLIB/ORDERS. Why is a GET_ORDER_STATUS procedure, called with one order number, better than a tool that runs SQL the model writes?",
+            "options": [
+              "Procedures run faster than SELECTs, so the agent answers sooner and uses fewer tokens.",
+              "A procedure needs no authority checks, so AIREAD can run it without any grant.",
+              "Model-written SQL cannot use parameter markers, so it is always open to injection.",
+              "The rule lives in tested code, and AIREAD needs only EXECUTE, not access to ORDERS."
+            ]
+          },
+          {
+            "id": "tools-q4b",
+            "question": "GETORDSTS is compiled with USRPRF(*OWNER) and owned by an application owner profile. ORDERS has *PUBLIC *EXCLUDE, and AIREAD is granted only EXECUTE on GET_ORDER_STATUS. What does that give you?",
+            "options": [
+              "AIREAD can now read any file the owner can, as long as it uses SQL to do it.",
+              "GETORDSTS reads ORDERS as its owner, while AIREAD still cannot open ORDERS.",
+              "AIREAD runs with QSECOFR's authority during the call, so nothing can fail.",
+              "Nothing useful, because adopted authority is ignored when SQL calls a program."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "tools-s5",
+        "sectionId": "risk-tiers",
+        "variants": [
+          {
+            "id": "tools-q5a",
+            "question": "A teammate wants a 'release held job' tool on production that passes its string to QSYS2.QCMDEXC, since the agent will only ever send RLSJOB. Why is that a Tier 3 tool?",
+            "options": [
+              "One call can run any CL command the profile allows; the tool's name limits nothing.",
+              "QCMDEXC skips IBM i authority checks, so even AIREAD could run any CL command.",
+              "RLSJOB is destructive on its own, so it always needs a test partition and an approver.",
+              "QCMDEXC always writes each command to the job log, where it can expose secrets."
+            ]
+          },
+          {
+            "id": "tools-q5b",
+            "question": "A proposed guard lets the agent run any SQL statement that begins with SELECT, on the grounds that SELECT is read-only. What is wrong with that guard?",
+            "options": [
+              "Nothing, provided every statement also ends with FETCH FIRST 100 ROWS ONLY.",
+              "SELECT statements cannot take parameter markers, so the guard blocks every bound value.",
+              "A SELECT can still change things, such as calling QCMDEXC or nesting an INSERT.",
+              "It only fails for views; SELECTs against base tables are always read-only."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "tools-s6",
+        "sectionId": "a-bounded-tool-in-practice",
+        "variants": [
+          {
+            "id": "tools-q6a",
+            "question": "An agent edits ORD100R, sends it through this site's compile companion and reports: 'It compiles.' What has that proven?",
+            "options": [
+              "That the program is bound, tested and ready to be promoted to production.",
+              "Only that the compiler accepted the source; binding and behavior still need tests.",
+              "That the business logic matches the old version, because the listing compares them.",
+              "That it will run correctly, since a successful compile also runs the module once."
+            ]
+          },
+          {
+            "id": "tools-q6b",
+            "question": "Why does this unit call the repository's ibmi-compile-agent service a bounded tool rather than an AI agent?",
+            "options": [
+              "It contains a small model that only ever chooses between three compilers.",
+              "It is an agent, but its 30-second limit stops it from planning more steps.",
+              "Its confirmation panel turns the AI's plan into a bounded plan before it runs.",
+              "It has no model and decides nothing; it runs one of three fixed commands."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

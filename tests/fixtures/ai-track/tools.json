@@ -1,0 +1,376 @@
+{
+  "id": "tools",
+  "intro": "This unit maps what changed. You will see where **AI** meets an IBM i shop and why `ORD100R` matters.\nIt ends with a short task you can try on the DEV partition. INTRO-MARKER-tools",
+  "outcomes": [
+    "You can explain how an agent differs from a chat assistant.",
+    "You can name four places AI touches an IBM i shop.",
+    "You can spot indicator changes in AI-converted RPG."
+  ],
+  "takeaways": [
+    "Agents act; chat answers.",
+    "Object authority is the real boundary.",
+    "Compile, test and review every AI change."
+  ],
+  "sections": [
+    {
+      "id": "from-chat-to-agents",
+      "heading": "From chat answers to agents that act",
+      "summary": "AI moved from suggesting text to agents that read, run and compile on a partition.",
+      "paragraphs": [
+        "A chat assistant answers a question and stops. An **agent** keeps going: it reads source, runs a tool, looks at the result and decides the next step. On IBM i that can mean reading `APPLIB/QRPGLESRC`, running SQL against `APPLIB.ORDERS` and compiling `ORD100R` on the DEV partition.",
+        "Start with `**FREE` source and the agent reads it the same way you do. See [the IBM i documentation](https://www.ibm.com/docs/en/i/7.6) for the compiler options.",
+        "PARAGRAPH-MARKER-tools-1: the agent signs on as a user profile such as AIREAD, so object authority is the real boundary."
+      ],
+      "bullets": [
+        "Then: chat and autocomplete; nothing touched the system.",
+        "Now: agents read, run SQL and CL, compile and try again."
+      ],
+      "callout": {
+        "label": "Keep in mind",
+        "text": "An agent is only as safe as the **user profile** it signs on with."
+      },
+      "flow": [
+        "Ask: describe the change you want",
+        "Read: the agent opens ORD100R and its files",
+        "Act: it edits, compiles and reads the errors",
+        "Check: you review the diff and the test results"
+      ],
+      "flowLabel": "One agent loop on IBM i",
+      "links": [
+        {
+          "label": "IBM i 7.6 documentation",
+          "url": "https://www.ibm.com/docs/en/i/7.6"
+        },
+        {
+          "label": "MCP on IBM i (blog)",
+          "url": "/blogs/mcp-on-ibm-i/"
+        }
+      ]
+    },
+    {
+      "id": "where-ai-touches",
+      "heading": "Where AI touches an IBM i shop",
+      "summary": "Four places: editors, data, operations and the people who review the work.",
+      "paragraphs": [
+        "PARAGRAPH-MARKER-tools-2: editors, data, operations and review each set a different limit.",
+        "Each place has a different owner and a different way to fail safely."
+      ],
+      "diagram": {
+        "type": "lanes",
+        "label": "Four places AI meets IBM i",
+        "caption": "Each lane has its own owner.",
+        "nodes": [
+          "Editor: VS Code with Code for IBM i",
+          "Data: Db2 for i through SQL",
+          "Operations: jobs, spooled files and messages",
+          "Review: people who approve the change"
+        ]
+      },
+      "code": "SELECT ORDNO, STATUS, ORDDATE\n  FROM APPLIB.ORDERS\n WHERE STATUS = 'OPEN'\n   AND ORDDATE >= CURRENT DATE - 7 DAYS\n ORDER BY ORDDATE DESC\n FETCH FIRST 20 ROWS ONLY;",
+      "codeLabel": "SQL",
+      "codeNote": "The agent should read with a read-only profile and a row limit."
+    },
+    {
+      "id": "why-rpg-trips-models",
+      "heading": "Why RPG still trips up models",
+      "summary": "Indicators, the cycle and old opcodes hide behavior that models miss.",
+      "paragraphs": [
+        "PARAGRAPH-MARKER-tools-3: indicators like *IN99 and *INLR carry meaning a model can drop."
+      ],
+      "compare": {
+        "label": "The same CHAIN in two formats",
+        "left": {
+          "label": "Fixed format",
+          "code": "     FORDERS    IF   E           K DISK\n     C     ORDKEY        CHAIN     ORDERSR                            99\n     C                   IF        *IN99 = *OFF\n     C                   EVAL      STATUS = 'SHIPPED'\n     C                   ENDIF\n     C                   SETON                                        LR"
+        },
+        "right": {
+          "label": "Fully free",
+          "code": "**FREE\ndcl-f ORDERS keyed usage(*input);\n\nchain ordKey ORDERSR;\nif %found(ORDERS);\n  status = 'SHIPPED';\nendif;\n*inlr = *on;"
+        },
+        "note": "Check that **indicator 99** became `%found`, and that `*INLR` is still set."
+      },
+      "ibmiLens": {
+        "title": "Indicators are behavior, not decoration",
+        "text": "When AI converts fixed-format RPG, confirm every indicator, including `*INLR`, still does its job."
+      }
+    },
+    {
+      "id": "day-one-risks",
+      "heading": "Risks to name on day one",
+      "summary": "Authority, data exposure and unreviewed changes come first.",
+      "paragraphs": [
+        "PARAGRAPH-MARKER-tools-4: name the risks before the first agent signs on."
+      ],
+      "diagram": {
+        "type": "loop",
+        "label": "Verify-first loop",
+        "nodes": [
+          "Specify: what must not change",
+          "Generate: let the model propose",
+          "Compile & test: on DEV, never production",
+          "Review: a person approves the diff"
+        ]
+      }
+    },
+    {
+      "id": "your-job-shifts",
+      "heading": "How your job shifts",
+      "summary": "From typing every line to specifying, constraining and verifying.",
+      "paragraphs": [
+        "PARAGRAPH-MARKER-tools-5: you spend more time on specs and reviews."
+      ],
+      "code": "             CHGVAR     VAR(&STEP) VALUE(1) /* step 1 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(2) /* step 2 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(3) /* step 3 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(4) /* step 4 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(5) /* step 5 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(6) /* step 6 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(7) /* step 7 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(8) /* step 8 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(9) /* step 9 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(10) /* step 10 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(11) /* step 11 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(12) /* step 12 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(13) /* step 13 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(14) /* step 14 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(15) /* step 15 of the nightly job 123456/DEMOUSER/NIGHTLY */\n             CHGVAR     VAR(&STEP) VALUE(16) /* step 16 of the nightly job 123456/DEMOUSER/NIGHTLY */",
+      "codeLabel": "CL",
+      "diagram": {
+        "type": "ladder",
+        "label": "Rungs of trust",
+        "nodes": [
+          "Suggest only",
+          "Edit on DEV",
+          "Compile and test",
+          "Open a change for review"
+        ]
+      }
+    },
+    {
+      "id": "layers-of-control",
+      "heading": "Layers of control",
+      "summary": "Each layer stops a different mistake.",
+      "paragraphs": [
+        "PARAGRAPH-MARKER-tools-6: profiles, exit points and review stack up."
+      ],
+      "diagram": {
+        "type": "layers",
+        "label": "Controls from top to bottom",
+        "nodes": [
+          "Prompt and instructions",
+          "Tool allow-list",
+          "User profile authority",
+          "Object authority on APPLIB"
+        ]
+      }
+    }
+  ],
+  "tryIt": {
+    "title": "Ask an assistant to explain ORD100R",
+    "steps": [
+      "Open `ORD100R` from APPLIB/QRPGLESRC.",
+      "Ask the assistant what indicator 99 does.",
+      "Compare its answer with the source."
+    ],
+    "check": "The answer names the CHAIN and what happens when the record is not found."
+  },
+  "references": [
+    {
+      "label": "IBM i 7.6 documentation",
+      "url": "https://www.ibm.com/docs/en/i/7.6",
+      "why": "The platform reference."
+    },
+    {
+      "label": "Code for IBM i",
+      "url": "https://codefori.github.io/docs/",
+      "why": "The editor most shops use."
+    },
+    {
+      "label": "Model Context Protocol",
+      "url": "https://modelcontextprotocol.io/",
+      "why": "How agents reach tools."
+    },
+    {
+      "label": "OWASP LLM Top 10",
+      "url": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "why": "The common risks."
+    }
+  ],
+  "goDeeper": [
+    {
+      "label": "MCP on IBM i",
+      "url": "/blogs/mcp-on-ibm-i/",
+      "why": "A longer walk-through."
+    },
+    {
+      "label": "Next unit page",
+      "url": "/ai-for-ibm-i/generative-ai/"
+    },
+    {
+      "label": "Anthropic engineering",
+      "url": "https://www.anthropic.com/engineering"
+    }
+  ],
+  "hinglish": "Short mein: agent sirf jawab nahi deta, kaam bhi karta hai. HINGLISH-MARKER",
+  "revision": {
+    "points": [
+      "Agents act on the system.",
+      "Authority is the boundary.",
+      "Verify every change."
+    ],
+    "mistake": "Trusting a converted program because it compiles.",
+    "scenario": "An agent converted ORD100R and it compiles. What do you check first?",
+    "answer": "Indicator 99 and *INLR behavior, then the test results.",
+    "example": {
+      "label": "Check the CHAIN",
+      "code": "chain ordKey ORDERSR;\nif %found(ORDERS);"
+    }
+  },
+  "quiz": {
+    "slots": [
+      {
+        "id": "tools-s1",
+        "sectionId": "from-chat-to-agents",
+        "variants": [
+          {
+            "id": "tools-q1a",
+            "question": "Fixture question 1a for tools: which statement about ORD100R is accurate?",
+            "code": "chain ordKey ORDERSR;\nif %found(ORDERS);",
+            "options": [
+              "QUIZ-OPTION-tools-1a-one",
+              "QUIZ-OPTION-tools-1a-two",
+              "QUIZ-OPTION-tools-1a-three",
+              "QUIZ-OPTION-tools-1a-four"
+            ]
+          },
+          {
+            "id": "tools-q1b",
+            "question": "Fixture question 1b for tools: which statement about ORD100R is accurate?",
+            "options": [
+              "QUIZ-OPTION-tools-1b-one",
+              "QUIZ-OPTION-tools-1b-two",
+              "QUIZ-OPTION-tools-1b-three",
+              "QUIZ-OPTION-tools-1b-four"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "tools-s2",
+        "sectionId": "where-ai-touches",
+        "variants": [
+          {
+            "id": "tools-q2a",
+            "question": "Fixture question 2a for tools: which statement about ORD100R is accurate?",
+            "options": [
+              "QUIZ-OPTION-tools-2a-one",
+              "QUIZ-OPTION-tools-2a-two",
+              "QUIZ-OPTION-tools-2a-three",
+              "QUIZ-OPTION-tools-2a-four"
+            ]
+          },
+          {
+            "id": "tools-q2b",
+            "question": "Fixture question 2b for tools: which statement about ORD100R is accurate?",
+            "options": [
+              "QUIZ-OPTION-tools-2b-one",
+              "QUIZ-OPTION-tools-2b-two",
+              "QUIZ-OPTION-tools-2b-three",
+              "QUIZ-OPTION-tools-2b-four"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "tools-s3",
+        "sectionId": "why-rpg-trips-models",
+        "variants": [
+          {
+            "id": "tools-q3a",
+            "question": "Fixture question 3a for tools: which statement about ORD100R is accurate?",
+            "options": [
+              "QUIZ-OPTION-tools-3a-one",
+              "QUIZ-OPTION-tools-3a-two",
+              "QUIZ-OPTION-tools-3a-three",
+              "QUIZ-OPTION-tools-3a-four"
+            ]
+          },
+          {
+            "id": "tools-q3b",
+            "question": "Fixture question 3b for tools: which statement about ORD100R is accurate?",
+            "options": [
+              "QUIZ-OPTION-tools-3b-one",
+              "QUIZ-OPTION-tools-3b-two",
+              "QUIZ-OPTION-tools-3b-three",
+              "QUIZ-OPTION-tools-3b-four"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "tools-s4",
+        "sectionId": "day-one-risks",
+        "variants": [
+          {
+            "id": "tools-q4a",
+            "question": "Fixture question 4a for tools: which statement about ORD100R is accurate?",
+            "options": [
+              "QUIZ-OPTION-tools-4a-one",
+              "QUIZ-OPTION-tools-4a-two",
+              "QUIZ-OPTION-tools-4a-three",
+              "QUIZ-OPTION-tools-4a-four"
+            ]
+          },
+          {
+            "id": "tools-q4b",
+            "question": "Fixture question 4b for tools: which statement about ORD100R is accurate?",
+            "options": [
+              "QUIZ-OPTION-tools-4b-one",
+              "QUIZ-OPTION-tools-4b-two",
+              "QUIZ-OPTION-tools-4b-three",
+              "QUIZ-OPTION-tools-4b-four"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "tools-s5",
+        "sectionId": "your-job-shifts",
+        "variants": [
+          {
+            "id": "tools-q5a",
+            "question": "Fixture question 5a for tools: which statement about ORD100R is accurate?",
+            "options": [
+              "QUIZ-OPTION-tools-5a-one",
+              "QUIZ-OPTION-tools-5a-two",
+              "QUIZ-OPTION-tools-5a-three",
+              "QUIZ-OPTION-tools-5a-four"
+            ]
+          },
+          {
+            "id": "tools-q5b",
+            "question": "Fixture question 5b for tools: which statement about ORD100R is accurate?",
+            "options": [
+              "QUIZ-OPTION-tools-5b-one",
+              "QUIZ-OPTION-tools-5b-two",
+              "QUIZ-OPTION-tools-5b-three",
+              "QUIZ-OPTION-tools-5b-four"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "tools-s6",
+        "sectionId": "layers-of-control",
+        "variants": [
+          {
+            "id": "tools-q6a",
+            "question": "Fixture question 6a for tools: which statement about ORD100R is accurate?",
+            "options": [
+              "QUIZ-OPTION-tools-6a-one",
+              "QUIZ-OPTION-tools-6a-two",
+              "QUIZ-OPTION-tools-6a-three",
+              "QUIZ-OPTION-tools-6a-four"
+            ]
+          },
+          {
+            "id": "tools-q6b",
+            "question": "Fixture question 6b for tools: which statement about ORD100R is accurate?",
+            "options": [
+              "QUIZ-OPTION-tools-6b-one",
+              "QUIZ-OPTION-tools-6b-two",
+              "QUIZ-OPTION-tools-6b-three",
+              "QUIZ-OPTION-tools-6b-four"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

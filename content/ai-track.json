@@ -1,0 +1,118 @@
+{
+  "track": {
+    "id": "ai-for-ibm-i",
+    "title": "From IBM i Developer to IBM i AI Engineer",
+    "subtitle": "AI for IBM i Developer / Engineer",
+    "part": 1,
+    "seoTitle": "AI for IBM i Developers: Gated Course",
+    "metaDescription": "Six short units take IBM i developers from the AI shift to prompting, skills, tools and MCP, with RPG, CL and SQL examples, quizzes and verified badges.",
+    "hubIntro": "Six short units take an IBM i developer from 'what is this AI shift?' to designing guarded tools and MCP servers around IBM i. Each unit is one page with code examples in RPG, CL, SQL and more, simple diagrams and a one-question-at-a-time quiz. Score at least 80% to unlock the next unit. Reading and quizzes need no sign-in; a one-time LinkedIn sign-in is needed only when you claim a unit's badge. Badges are learning milestones, not certifications.",
+    "capstone": {
+      "id": "ai-for-ibm-i-developer",
+      "name": "AI for IBM i Developer",
+      "shortLabel": "AI developer",
+      "icon": "award",
+      "summary": "Issued automatically when one LinkedIn sign-in holds all six Part 1 badges. There is no extra quiz.",
+      "requires": ["new-ai-paradigm", "generative-ai", "prompting", "skills-and-knowledge", "tools", "mcp"]
+    },
+    "nextPart": {
+      "title": "Part 2",
+      "label": "Coming later",
+      "summary": "Part 2 takes the same path further, into agents that act on IBM i and the guardrails around them. It ends with the AI for IBM i Engineer badge.",
+      "topics": ["Agentic AI", "AI security for IBM i", "Evals", "Governance", "Harness Engineering"],
+      "capstone": "AI for IBM i Engineer"
+    }
+  },
+  "units": [
+    {
+      "id": "new-ai-paradigm",
+      "order": 1,
+      "status": "published",
+      "title": "The new AI paradigm: what it means for IBM i shops and developers",
+      "shortTitle": "The new AI paradigm",
+      "seoTitle": "The New AI Paradigm for IBM i Developers",
+      "metaDescription": "What changed when AI moved from chat to agents, where AI touches an IBM i shop, why RPG trips up models, and how the IBM i developer's job shifts.",
+      "summary": "AI on IBM i has moved from autocomplete and chat to agents that read source, run SQL and compile on a real partition. This unit maps where AI touches an IBM i shop, why RPG still trips up models, which risks to name on day one, and how your job shifts from typing every line to specifying, constraining and verifying.",
+      "level": "Easy",
+      "minutes": 12,
+      "updatedAt": "2026-12-26",
+      "badge": { "name": "Basic IBM i AI Knowledge", "shortLabel": "Basic AI", "icon": "compass" },
+      "questionCount": 5
+    },
+    {
+      "id": "generative-ai",
+      "order": 2,
+      "status": "published",
+      "title": "Generative AI, basics to intermediate, for IBM i developers",
+      "shortTitle": "Generative AI",
+      "seoTitle": "Generative AI Basics for IBM i Developers",
+      "metaDescription": "Tokens, context windows, temperature, hallucination, embeddings, RAG, open vs closed models, and where a model may run when your data is in Db2 for i.",
+      "summary": "How a large language model works, in IBM i terms: tokens, context windows and temperature; why models invent BIFs and QSYS2 services; embeddings and RAG; and open versus closed models, including where each may run when your data lives in Db2 for i. It ends by calling a model from SQL and from RPG.",
+      "level": "Easy",
+      "minutes": 15,
+      "updatedAt": "2026-12-26",
+      "badge": { "name": "Generative AI Foundations", "shortLabel": "Gen AI", "icon": "brain-circuit" },
+      "questionCount": 10
+    },
+    {
+      "id": "prompting",
+      "order": 3,
+      "status": "published",
+      "title": "Prompting well for RPG, CL, SQL and DDS",
+      "shortTitle": "Prompting",
+      "seoTitle": "Prompting AI for RPG, CL, SQL and DDS",
+      "metaDescription": "Prompts that work for IBM i code: role, context, constraints, output format, tags around source, house-style examples, prompt chains and compiler feedback.",
+      "summary": "A good prompt for IBM i work is a small spec: a role, the exact source and definitions, the behavior to preserve and the output you want back. This unit builds reusable prompts for explaining RPG, converting fixed to free, turning DDS into SQL DDL and writing CL and SQL, then wires them to the compiler so mistakes come back as facts.",
+      "level": "Intermediate",
+      "minutes": 14,
+      "updatedAt": "2026-12-26",
+      "badge": { "name": "Prompt Engineering", "shortLabel": "Prompting", "icon": "message-square-text" },
+      "questionCount": 8
+    },
+    {
+      "id": "skills-and-knowledge",
+      "order": 4,
+      "status": "published",
+      "title": "Skills files and knowledge: AGENTS.md, SKILL.md, context and RAG",
+      "shortTitle": "Skills and knowledge",
+      "seoTitle": "Skills Files, Context and RAG for IBM i",
+      "metaDescription": "Give agents your IBM i know-how: AGENTS.md and CLAUDE.md, SKILL.md files that load on demand, context engineering, and RAG over RPG source and docs.",
+      "summary": "Agents only know what you give them. This unit covers the three ways to give an agent your shop's knowledge: always-on project instructions (AGENTS.md, CLAUDE.md), on-demand skills (SKILL.md folders that load only when needed) and retrieved knowledge (RAG and just-in-time SQL lookups). It also draws the line skills cannot cross: they guide, they do not enforce.",
+      "level": "Intermediate",
+      "minutes": 15,
+      "updatedAt": "2026-12-26",
+      "badge": { "name": "Skills and Context", "shortLabel": "Skills", "icon": "book-open-check" },
+      "questionCount": 8
+    },
+    {
+      "id": "tools",
+      "order": 5,
+      "status": "published",
+      "title": "Tools and function calling: the IBM i interfaces an agent can call",
+      "shortTitle": "Tools",
+      "seoTitle": "Tools and Function Calling on IBM i",
+      "metaDescription": "How tool calling works and how to design safe IBM i tools: JSON Schema contracts, QSYS2 services, stored procedures, Mapepire and ODBC, and risk tiers.",
+      "summary": "A tool is a name, a description and an input schema. The model asks for a call; your code decides whether to run it. This unit shows the round trip, how to design a narrow IBM i tool contract, which IBM i interfaces make good back ends, why a stored procedure beats model-written SQL, and how to rank every tool by risk.",
+      "level": "Intermediate",
+      "minutes": 13,
+      "updatedAt": "2026-12-26",
+      "badge": { "name": "Tool Calling", "shortLabel": "Tool calling", "icon": "wrench" },
+      "questionCount": 6
+    },
+    {
+      "id": "mcp",
+      "order": 6,
+      "status": "published",
+      "title": "MCP for IBM i engineers",
+      "shortTitle": "MCP",
+      "seoTitle": "MCP (Model Context Protocol) for IBM i",
+      "metaDescription": "MCP from an IBM i view: hosts, clients, servers; tools, resources and prompts; the stateless 2026-07-28 spec; the IBM i MCP Server, MCP4i and security.",
+      "summary": "MCP is a shared way for AI hosts to discover and call capabilities on servers. This unit explains hosts, clients and servers, the three server primitives, what changed in the current stateless spec (2026-07-28), how IBM's IBM i MCP Server turns reviewed SQL into tools, how MCP4i and MCPLIB differ from it, and the security checklist that keeps an MCP server from becoming a back door into IBM i.",
+      "level": "Advanced",
+      "minutes": 15,
+      "updatedAt": "2026-12-26",
+      "badge": { "name": "MCP", "shortLabel": "MCP", "icon": "plug-zap" },
+      "questionCount": 10
+    }
+  ]
+}

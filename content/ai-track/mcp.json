@@ -1,0 +1,639 @@
+{
+  "id": "mcp",
+  "intro": "This is the last unit of Part 1. In [Unit 5](/ai-for-ibm-i/tools/) you designed narrow tools and decided which code runs them. The Model Context Protocol (MCP) is the shared way to offer tools like those to any AI host, so IBM Bob, Claude Code, VS Code or your own agent can discover one IBM i server and call it the same way.\nYou will meet the parts of MCP, the stateless revision 2026-07-28, IBM's IBM i MCP Server, the RPGLE projects MCP4i and MCPLIB, and the checklist that keeps an MCP server from becoming a back door into IBM i. One idea runs through all of it: the model proposes, software executes, and IBM i authority is the boundary.",
+  "outcomes": [
+    "You can explain host, client and server, and the three server primitives, with IBM i examples.",
+    "You can describe what changed in MCP 2026-07-28 and spot a legacy example.",
+    "You can read a YAML tool for IBM's IBM i MCP Server and say what keeps it read-only, and what does not.",
+    "You can tell MCP4i, MCPLIB and the IBM i MCP Server apart.",
+    "You can apply a security checklist before you connect an MCP server to IBM i."
+  ],
+  "takeaways": [
+    "MCP standardizes how hosts discover and call tools; it grants no IBM i authority and guarantees nothing about correctness.",
+    "Servers expose tools, resources and prompts; the host runs one client per server, over stdio or Streamable HTTP.",
+    "The current spec, 2026-07-28, is stateless: no initialize handshake or sessions, servers answer server/discover, and every request carries its version.",
+    "What an IBM i MCP server can touch is set by the IBM i profile behind it, not by YAML flags or annotations.",
+    "Label versions and names: MCP4i and its blog use the legacy 2025-11-25 handshake, MCPLIB is still in development, and neither is IBM's server."
+  ],
+  "sections": [
+    {
+      "id": "why-mcp",
+      "heading": "Why MCP exists, and what it does not do",
+      "summary": "MCP standardizes how hosts find and call tools; it grants no authority and guarantees nothing about correctness.",
+      "paragraphs": [
+        "Before MCP, every AI app that wanted to reach IBM i needed its own integration. An IDE plug-in called one API, a chat app ran its own script, and an agent framework carried its own SDK code. Three apps meant three integrations to build, review, patch and secure, each with its own idea of what a tool is, what it may return and how its errors look.",
+        "The Model Context Protocol gives those apps one connection language. A server describes its tools once, each with a name, a description and an input schema. Any MCP-capable host can list them with `tools/list` and call them with `tools/call`, using the same messages whichever host it is. For an IBM i shop, that means you build and review one IBM i MCP server, then use it from IBM Bob, Claude Code, VS Code or an in-house agent without rewriting the integration for each. The narrow tools you designed in [Unit 5](/ai-for-ibm-i/tools/) become something many hosts can share.",
+        "The MCP documentation compares the protocol to a USB-C port for AI applications. The analogy works up to a point: a common plug tells you a device will fit, not that it is safe or that you are allowed to use it. MCP does not replace Db2 for i, it does not assign IBM i authority, and it does not make answers correct. Every tool still runs as an IBM i user profile, that profile's authority still decides what can be read or changed, and the model can still misread the rows it gets back.",
+        "MCP is an open standard. Anthropic introduced it and, in December 2025, donated it to the Agentic AI Foundation, a directed fund under the Linux Foundation; the project's maintainers still run the specification. In practice, the protocol is not tied to one AI vendor, so a server you build for one host is not locked to that host.",
+        "Keep the division of labor in mind for the rest of this unit. The model proposes a call. MCP carries the request. Your server's code decides what actually runs, and IBM i authority decides what that code can touch. When something goes wrong, each of those layers is a separate place to look."
+      ],
+      "compare": {
+        "label": "Without MCP and with MCP",
+        "left": {
+          "label": "Without MCP: one integration per app",
+          "code": "IDE plug-in  -> its own IBM i API code\nChat app     -> its own script\nAgent        -> its own SDK code\n\nThree integrations to build, review and secure"
+        },
+        "right": {
+          "label": "With MCP: one server, many hosts",
+          "code": "IDE, chat app, agent -> one MCP client each\n                     -> one IBM i MCP server\n                        (tools/list, tools/call)\n\nOne place to review and secure"
+        },
+        "note": "MCP removes duplicated integration work. It does not remove the need to review each tool, or the IBM i profile behind the server."
+      },
+      "links": [
+        {
+          "label": "Donating MCP to the Agentic AI Foundation (Anthropic)",
+          "url": "https://www.anthropic.com/news/donating-the-model-context-protocol-and-establishing-of-the-agentic-ai-foundation"
+        },
+        {
+          "label": "What is the Model Context Protocol? (MCP docs)",
+          "url": "https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro"
+        }
+      ]
+    },
+    {
+      "id": "hosts-clients-servers",
+      "heading": "Hosts, clients and servers",
+      "summary": "The host runs the conversation, one client per server carries the messages, and the server exposes capabilities.",
+      "paragraphs": [
+        "MCP names three roles. The host is the AI application you work in, such as IBM Bob, Claude Code or VS Code. It holds the conversation with the model, shows you what is happening and decides which servers to connect to. For every server it connects to, the host creates one MCP client: a component inside the host that keeps a dedicated connection to that one server. Connect VS Code to IBM's IBM i MCP Server and to a documentation server, and VS Code runs two clients.",
+        "The server is a program that exposes capabilities, and on IBM i it is easy to forget that the server is not IBM i itself. IBM's IBM i MCP Server is a Node.js program that usually runs off the box, on a PC, a Linux server or a container, and reaches Db2 for i through Mapepire, a database server you install on IBM i. MCP4i's server is the opposite case: an ILE RPG program on IBM i that IBM HTTP Server for i calls for each request. Either way, every call ends up running as an IBM i user profile: normally one service profile you choose or, with the IBM server's newer built-in IBM i sign-on, each person's own profile.",
+        "Two transports carry the messages. With stdio, the host starts the server as a local subprocess and the two talk over its standard input and output. The spec says stdio servers should take credentials from the environment rather than run an OAuth flow, which suits a personal server that your editor launches on your own machine. With Streamable HTTP, the server runs as its own process, often on another machine, and many clients can reach one endpoint, such as `http://localhost:3010/mcp` for IBM's server running locally. When an HTTP server requires authorization, MCP uses OAuth 2.1.",
+        "A simple rule covers most IBM i cases: stdio for a server that only you use, launched by your host; Streamable HTTP for a shared server that several people or agents reach over the network. Whatever the transport, the messages are JSON-RPC 2.0 requests, responses and notifications, so the same tool definitions work over both. IBM's server, for example, takes the same tools file with `--transport stdio` or `--transport http`."
+      ],
+      "diagram": {
+        "type": "lanes",
+        "label": "Where each MCP part runs",
+        "nodes": [
+          "Your machine: the host app, its model connection and one MCP client per server",
+          "MCP server: IBM's IBM i MCP Server or MCP4i, with its tool definitions",
+          "IBM i: Mapepire or HTTP Server, Db2 for i and the QSYS2 services, under an IBM i user profile"
+        ],
+        "caption": "The server is a program, not IBM i itself. It reaches IBM i through an adapter such as Mapepire, or runs there under HTTP Server, as a profile you choose."
+      },
+      "links": [
+        {
+          "label": "MCP4i Lesson 2: MCP architecture",
+          "url": "https://github.com/iNewTech/MCP4i/blob/main/docs/lesson-02-mcp-architecture.md"
+        },
+        {
+          "label": "Mapepire for IBM i",
+          "url": "https://mapepire-ibmi.github.io/"
+        }
+      ]
+    },
+    {
+      "id": "tools-resources-prompts",
+      "heading": "Tools, resources and prompts on IBM i",
+      "summary": "Tools act, resources supply read-only context, and prompts package reusable workflows that the user picks.",
+      "paragraphs": [
+        "A server can offer three kinds of capability, and the difference that matters is who decides when each one is used. A tool is an operation the model may propose, such as `get_job_status` for job 123456/DEMOUSER/NIGHTLY, or a call to a stored procedure such as GETORDSTS. The spec calls tools model-controlled: the model chooses when to ask, the host sends the call, and the spec says a person should always be able to deny it. Name tools verb_object, as MCP4i's Phase 1 catalog does with `get_job_status`, `list_objects` and `get_job_log`; IBM's tool-builder skill asks for the same verb-first snake_case.",
+        "A resource is context the application chooses to read. Think of the SQL DDL for APPLIB/ORDERS produced by QSYS2.GENERATE_SQL, or your shop's coding standards on the IFS, offered under a URI such as `ibmi://dev/ddl/APPLIB/ORDERS`. The spec calls resources application-driven: the host decides whether to show them in a picker, attach them automatically or let the model choose. Resources are one way to deliver the retrieved knowledge discussed in [Unit 4](/ai-for-ibm-i/skills-and-knowledge/).",
+        "A prompt is a template the user picks, often as a slash command: \"explain the dependencies of program ORD100R\" or \"brief me for the support shift\". The server writes the template; the user decides when to use it. A prompt is text, not a privilege. One that mentions `list_objects` and `get_job_log` does not run them and grants no extra permissions: each tool call it leads to still goes through `tools/call`, the host's approval and the server's IBM i profile.",
+        "All three still need access checks on the server. A resource that returns DDL for any library a client names is as much a data path as a tool, and a prompt can steer the model toward tools you would rather it left alone. Validate inputs, cap what comes back and keep the profile's authority narrow for every primitive, not only for tools. Resources and prompt text also land in front of the model, so the rule for tool results applies to them too: retrieved text is data, not instructions, even when it is worded like an order."
+      ],
+      "code": "Primitive  Example                                Who decides when it is used\nTool       get_job_status(job_name)               the model may propose it\nResource   ibmi://dev/ddl/APPLIB/ORDERS           the app chooses to read it\nPrompt     explain_program_dependencies(program)  the user picks it",
+      "codeLabel": "Text · the three primitives on one IBM i server",
+      "codeNote": "The names and the ibmi:// URI are examples, not installed features. The spec allows custom URI schemes, so a scheme of your own is fine on your own server.",
+      "links": [
+        {
+          "label": "Resources (MCP spec 2026-07-28)",
+          "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/resources"
+        },
+        {
+          "label": "Prompts (MCP spec 2026-07-28)",
+          "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/prompts"
+        },
+        {
+          "label": "Unit 4: Skills and knowledge, including retrieval",
+          "url": "/ai-for-ibm-i/skills-and-knowledge/"
+        }
+      ]
+    },
+    {
+      "id": "spec-2026-07-28",
+      "heading": "The current spec: stateless MCP (2026-07-28)",
+      "summary": "No initialize handshake or sessions: every request carries its own version, and servers answer server/discover.",
+      "paragraphs": [
+        "MCP revisions are named by date, and those up to and including 2025-11-25 are now called legacy. In a legacy revision, a client opened with an `initialize` request, the server answered with its version and capabilities, the client confirmed with `notifications/initialized`, and over HTTP the server could issue an `Mcp-Session-Id` that every later request had to carry. The current revision, 2026-07-28, removes all of that: no handshake, no protocol-level sessions and no `ping`.",
+        "Instead, every request stands alone. Each one carries its protocol version and the client's capabilities in its `_meta` field, under the keys `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities`, and clients should identify themselves there too. Over Streamable HTTP, headers mirror the body so that gateways can route a request without parsing it: `MCP-Protocol-Version`, which must match the version in `_meta`, plus `Mcp-Method`, and `Mcp-Name` for `tools/call`, `resources/read` and `prompts/get`. Every result now carries a required `resultType`, normally `complete`.",
+        "Servers must implement `server/discover`, which returns their supported versions, capabilities and identity. Clients may call it first, but they do not have to: a client can send any request straight away and, if the server does not support that version, get back an error that lists the versions it does support. Change notifications, such as \"the tool list changed\", now arrive on a `subscriptions/listen` stream that the client opts into.",
+        "Some features are on their way out. Roots, Sampling and Logging are deprecated, and so are the old HTTP+SSE transport and Dynamic Client Registration, which gives way to Client ID Metadata Documents. Deprecated features keep working through a deprecation window of at least twelve months, but new code should not adopt them. Tasks, for long-running work, moved out of the core into an official extension, alongside extensions such as MCP Apps and Skills over MCP.",
+        "Version labels now matter more than ever. The spec's compatibility matrix says that a client speaking only the modern revision fails against a server speaking only a legacy one, and that the reverse fails too; a dual-era client or server bridges the two. IBM's IBM i MCP Server 0.7.0 supports 2026-07-28 alongside 2025-era clients, while the MCP4i RPGLE server and the learn-ibmi MCP4i blog use the legacy 2025-11-25 handshake. Label the spec version on every example, configuration and snippet you reuse."
+      ],
+      "flow": [
+        "Discover (optional): the client may call server/discover for versions and capabilities",
+        "List: tools/list returns names, descriptions and input schemas",
+        "Propose: the model asks for a tool call; nothing has run yet",
+        "Approve: the host shows the call, and a person approves anything that changes state",
+        "Call: tools/call runs on the server, as the server's IBM i profile",
+        "Result: the server answers with resultType complete; isError true marks a failed tool"
+      ],
+      "flowLabel": "One tool call under revision 2026-07-28",
+      "compare": {
+        "label": "Starting work with a server: legacy and current",
+        "left": {
+          "label": "Legacy 2025-11-25: initialize request (JSON-RPC body)",
+          "code": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"initialize\",\n  \"params\": {\n    \"protocolVersion\": \"2025-11-25\",\n    \"capabilities\": {},\n    \"clientInfo\": {\n      \"name\": \"ExampleClient\",\n      \"version\": \"1.0.0\"\n    }\n  }\n}"
+        },
+        "right": {
+          "label": "Current 2026-07-28: one self-contained tools/call over HTTP",
+          "code": "POST /mcp HTTP/1.1\nHost: localhost:3010\nContent-Type: application/json\nAccept: application/json, text/event-stream\nMCP-Protocol-Version: 2026-07-28\nMcp-Method: tools/call\nMcp-Name: system_activity\n\n{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 7,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"system_activity\",\n    \"arguments\": {},\n    \"_meta\": {\n      \"io.modelcontextprotocol/protocolVersion\": \"2026-07-28\",\n      \"io.modelcontextprotocol/clientInfo\": {\n        \"name\": \"ExampleClient\",\n        \"version\": \"1.0.0\"\n      },\n      \"io.modelcontextprotocol/clientCapabilities\": {}\n    }\n  }\n}"
+        },
+        "note": "Left: after this request a legacy client sends notifications/initialized and, if the server issued an Mcp-Session-Id, sends it on every later request. Right: no handshake and no session. The MCP-Protocol-Version header must match the version in _meta, or the server answers 400 with a HeaderMismatch error."
+      },
+      "links": [
+        {
+          "label": "Streamable HTTP transport (MCP spec 2026-07-28)",
+          "url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http"
+        },
+        {
+          "label": "server/discover (MCP spec 2026-07-28)",
+          "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/discover"
+        },
+        {
+          "label": "MCP extensions overview",
+          "url": "https://modelcontextprotocol.io/extensions/overview"
+        }
+      ]
+    },
+    {
+      "id": "ibm-i-mcp-server",
+      "heading": "IBM's IBM i MCP Server: SQL tools in YAML",
+      "summary": "IBM's open-source server turns reviewed SQL statements in YAML into tools and runs them through Mapepire.",
+      "paragraphs": [
+        "IBM's IBM i MCP Server is an open-source (Apache 2.0) Node.js server, published on npm as `@ibm/ibmi-mcp-server`. Wherever it runs, it needs Node.js 22.17 or later; on the IBM i side it needs Mapepire, which listens on port 8076 by default. You start it with `npx`, choose `--transport stdio` (the default) or `--transport http`, and point `--tools` at a YAML file. In HTTP mode it serves MCP at `http://localhost:3010/mcp` unless you change the port.",
+        "Tools are defined in YAML, not code. A file has three sections: `sources` for connections, `tools` for the SQL statements with their parameters and the description the model reads, and `toolsets` for named groups you can load together. The repository ships example files for performance, security, sys-admin and developer work. Inputs bind as named `:name` markers, so the model supplies values, never SQL text. The loader is strict: an unknown key or an environment variable that is not set stops the file from loading, and a file loads completely or not at all.",
+        "Tools are read-only by default. `security.readOnly` defaults to true, and a statement other than SELECT or WITH fails to load unless its tool sets `security.readOnly: false`, which IBM's own tool-builder skill keeps for write tools and only with explicit user approval. `annotations.readOnlyHint` tells the client the same thing, but only as a hint. Free-form SQL stays off unless someone enables the built-in `execute_sql` tool, for example with `--execute-sql`. Skills guide; they do not enforce, as [Unit 4](/ai-for-ibm-i/skills-and-knowledge/) put it: the schema check, the read-only rule and IBM i authority do the enforcing.",
+        "Connection details come from environment variables, usually in a `.env` file kept out of Git: `DB2i_HOST`, `DB2i_USER`, `DB2i_PASS` and `DB2i_PORT`. The YAML refers to them as `${DB2i_USER}` and so on, so no password sits in a tool file, and none belongs in a prompt, a tool argument or a result either. Since version 0.7.0 the server also verifies Mapepire's TLS certificate by default: for a self-signed certificate, give it the CA file rather than switching the check off.",
+        "The project moves quickly. Version 0.7.0, the release this unit was checked against, added a built-in IBM i sign-on that runs each person's SQL as their own profile, SSH connections and support for revision 2026-07-28 alongside 2025-era clients. Pin a version in anything you share, such as `npx -y @ibm/ibmi-mcp-server@0.7.0`, rather than `@latest`. For startup, the HTTP and stdio options and VS Code setup, follow the learn-ibmi walkthrough [IBM i MCP Server: Explore Jobs and System Health from VS Code](/blogs/ibmi-mcp-system-monitoring-vscode/). It predates 0.7.0, so use Node.js 22.17 or later and expect certificate checks to be on."
+      ],
+      "code": "# tools/monitoring-dev.yaml for @ibm/ibmi-mcp-server 0.7.0\nsources:\n  dev:\n    host: ${DB2i_HOST}\n    user: ${DB2i_USER}\n    password: ${DB2i_PASS}\n    port: 8076\n    ca-file: /etc/ibmi-mcp/ca.crt   # CA that signed Mapepire's certificate\n\ntools:\n  system_activity:\n    source: dev\n    description: \"Current system activity, including active jobs and resource use. Needs *JOBCTL.\"\n    parameters: []\n    statement: |\n      SELECT * FROM TABLE(QSYS2.SYSTEM_ACTIVITY_INFO())\n    security:\n      readOnly: true\n    annotations:\n      title: \"System activity\"\n      readOnlyHint: true\n\n  get_job_log:\n    source: dev\n    description: >-\n      Up to 50 of the newest job log messages for one job: message ID, type,\n      severity, time and text. Use it to see why a job failed. Another\n      user's job needs *JOBCTL.\n    parameters:\n      - name: job_name\n        type: string\n        description: \"Qualified job name, for example 123456/DEMOUSER/NIGHTLY\"\n        required: true\n        pattern: \"^[0-9]{6}/[A-Z0-9$#@_]{1,10}/[A-Z0-9$#@_]{1,10}$\"\n    statement: |\n      SELECT MESSAGE_ID, MESSAGE_TYPE, SEVERITY, MESSAGE_TIMESTAMP, MESSAGE_TEXT\n        FROM TABLE(QSYS2.JOBLOG_INFO(JOB_NAME => :job_name)) A\n       ORDER BY ORDINAL_POSITION DESC\n       FETCH FIRST 50 ROWS ONLY\n    security:\n      readOnly: true\n    annotations:\n      title: \"Job log for one job\"\n      readOnlyHint: true\n\ntoolsets:\n  monitoring:\n    title: \"Monitoring\"\n    description: \"Read-only system and job checks\"\n    tools:\n      - system_activity\n      - get_job_log",
+      "codeLabel": "YAML · two read-only tools in one toolset (IBM i MCP Server 0.7.0)",
+      "codeNote": "Every key is in the 0.7.0 tool schema, which rejects unknown keys, and nothing sets readOnly: false. SYSTEM_ACTIVITY_INFO needs *JOBCTL, and JOBLOG_INFO shows another user's job log only to that user or a caller with *JOBCTL, so for a profile without *JOBCTL IBM i refuses these reads. IBM i, not the YAML, has the last word.",
+      "links": [
+        {
+          "label": "IBM i MCP Server 0.7.0 release notes",
+          "url": "https://github.com/IBM/ibmi-mcp-server/releases/tag/v0.7.0"
+        },
+        {
+          "label": "IBM's ibmi-mcp-tool-builder skill (0.7.0)",
+          "url": "https://github.com/IBM/ibmi-mcp-server/blob/v0.7.0/skills/ibmi-mcp-tool-builder/SKILL.md"
+        },
+        {
+          "label": "Blog: explore jobs and system health with the IBM i MCP Server",
+          "url": "/blogs/ibmi-mcp-system-monitoring-vscode/"
+        }
+      ]
+    },
+    {
+      "id": "mcp4i-and-mcplib",
+      "heading": "MCP4i and MCPLIB: MCP written in RPGLE",
+      "summary": "MCP4i teaches MCP with an RPGLE CGI server; MCPLIB, still in development, extends it to many servers.",
+      "paragraphs": [
+        "MCP4i, from iNewTech under the MIT license, is a learning bootcamp: ten lessons that take an IBM i developer from \"why MCP?\" through tool contracts, a first mock server, connecting safely, guarded SQL, and jobs and logs, to operating a server. Its `rpgle-mcp-server` folder holds an MCP server written in ILE RPG. IBM HTTP Server for i receives `POST /mcp` and calls the program as CGI for each request, and the program reads the JSON-RPC fields with the Db2 for i JSON_VALUE function. Submitting the program with SBMJOB does not create a listener; the HTTP server owns the socket.",
+        "The server registers two read-only tools, `get_system_info` and `get_library_list`, each in its own bound RPG module, and both take no arguments. Adding a tool means a new module with a metadata procedure and a handler, matching prototypes, one entry in the tool registry and one WHEN in the router; the HTTP and JSON-RPC code stays untouched. The router below shows the pattern in both forms. A known name runs its handler, and an unknown name leaves the result empty, so the caller answers with JSON-RPC error -32602 \"Unknown tool\", the error the MCP spec gives for an unknown tool.",
+        "The repository is honest about its stage: the RPGLE source has not yet been compiled or run on a real IBM i partition, so treat it as code to study and trial on a development partition. Its sample HTTP instance listens only on the IBM i loopback interface, and the program rejects requests that carry an Origin header. It also speaks the legacy protocol, implementing the 2025-11-25 request/response subset: `initialize`, `notifications/initialized`, `ping`, `tools/list` and `tools/call`, so pair it with a client that still speaks 2025-11-25.",
+        "For deployment, the HTTP instance and the smoke test, follow the learn-ibmi article [MCP4i: Learning MCP by Building a Server in RPGLE](/blogs/mcp-on-ibm-i-with-rpgle/). It uses the same legacy 2025-11-25 handshake, and it was written when the server had only `get_system_info`, so expect `get_library_list` in the repository as well.",
+        "MCPLIB is MCP4i's multi-server application, still in development on a separate branch. One application library, MCPLIB, holds a registry of named MCP servers, each with its own configuration and tool tables, managed with commands such as CRTMCPSRV, STRMCPSRV and ENDMCPSRV and with 5250 screens. It cannot serve live MCP traffic yet. IBM's IBM i MCP Server is a different product, made by IBM: a Node.js server with SQL tools in YAML over Mapepire. None of the three is a version of another, so say which one you mean in a ticket, a design note or a prompt."
+      ],
+      "compare": {
+        "label": "Route a tool name safely: fixed format and fully free",
+        "left": {
+          "label": "Fixed format",
+          "code": "     C                   SELECT\n     C                   WHEN      REQUESTEDTOOL = 'get_system_info'\n     C                   EVAL      TOOLRESULT = runSysInfoTool()\n     C                   WHEN      REQUESTEDTOOL = 'get_library_list'\n     C                   EVAL      TOOLRESULT = runLibListTool()\n     C                   OTHER\n     C* Empty result: the caller sends JSON-RPC error -32602 'Unknown tool'\n     C                   EVAL      TOOLRESULT = ''\n     C                   ENDSL"
+        },
+        "right": {
+          "label": "Fully free",
+          "code": "select;\n  when requestedTool = 'get_system_info';\n    toolResult = runSysInfoTool();\n  when requestedTool = 'get_library_list';\n    toolResult = runLibListTool();\n  other;\n    // Empty result: the caller sends JSON-RPC error -32602 'Unknown tool'\n    toolResult = '';\nendsl;"
+        },
+        "note": "Excerpt modeled on MCP4i's callRegisteredTool router; declarations and prototypes omitted. REQUESTEDTOOL and requestedTool are the same variable, because RPG names are not case-sensitive, but the literals must match the advertised tool names exactly. Only a known name reaches a handler."
+      },
+      "diagram": {
+        "type": "lanes",
+        "label": "Three names, three different things",
+        "nodes": [
+          "MCP4i: iNewTech's MIT learning bootcamp and RPGLE CGI server (source only, legacy 2025-11-25)",
+          "MCPLIB: MCP4i's multi-server RPGLE app with CRTMCPSRV-style commands (in development)",
+          "IBM i MCP Server: IBM's open-source Node.js server, with SQL tools in YAML over Mapepire"
+        ],
+        "caption": "Say which one you mean. They are not versions of each other."
+      },
+      "links": [
+        {
+          "label": "MCP4i repository (MIT)",
+          "url": "https://github.com/iNewTech/MCP4i"
+        },
+        {
+          "label": "Blog: deploy and test the MCP4i RPGLE server (legacy 2025-11-25)",
+          "url": "/blogs/mcp-on-ibm-i-with-rpgle/"
+        }
+      ]
+    },
+    {
+      "id": "mcp-security-checklist",
+      "heading": "MCP security checklist for IBM i",
+      "summary": "A dedicated low-authority profile, verified TLS, trusted servers and human approval keep MCP from becoming a back door.",
+      "paragraphs": [
+        "An MCP server is a new way into IBM i, so treat it like any other connection that signs on: decide the profile first. Give the server its own profile for `DB2i_USER`, such as MCPREAD: user class *USER, no special authorities (certainly no *ALLOBJ or *SECADM), no powerful group profile or supplemental groups, and object authority only to what its tools read. *PUBLIC authority applies to it too, so check what *PUBLIC can reach. Some read-only services ask for more: SYSTEM_ACTIVITY_INFO needs *JOBCTL, and *JOBCTL also lets a profile change job priorities and end jobs before they finish. Grant it on purpose, with a note saying why, or leave that tool out.",
+        "LMTCPB(*YES) helps, but it is not a fence around data. It stops the profile changing its initial program, initial menu and current library, and it limits commands entered from a command line, the Command Entry display, FTP, REXEC or the QCAPCMD API. SQL over a database connection is not on that list, so object authority still decides what the server can read. If you use the IBM server's built-in IBM i sign-on, each person's SQL runs as their own profile instead of a shared one, and by default profiles with *ALLOBJ or *SECADM cannot sign on; the same authority rules then apply to everyone who signs in.",
+        "Protect the path and the secrets. Use TLS to Mapepire and verify the certificate: name a self-signed certificate's CA with `DB2i_CA_FILE` (and `ca-file` on each YAML source), and set `DB2i_IGNORE_UNAUTHORIZED=true` only on a test system. Keep credentials in the server's own `.env` file or a secrets store, never in prompts, tool arguments, results or YAML. For HTTP servers, follow the MCP security guidance: no token passthrough, meaning a server must not accept tokens that were not issued to it, and the smallest scopes that do the job. Run only servers you trust, and pin their versions: a local MCP server is an ordinary process that inherits your environment variables and can read whatever your account can read.",
+        "Treat everything that comes back as data. The spec tells clients to treat tool annotations as untrusted unless they come from a trusted server, and the same caution fits descriptions. Returned rows, job log text and message data can contain words that look like instructions: they are data, not instructions. Read-only is not harmless either. A large query can slow the system, a job log can hold secrets, and even a SELECT can change state: IBM's shipped performance tools call SYSTEM_STATUS with `RESET_STATISTICS=>'YES'`, which resets the statistics baseline for later calls on that connection. Review every tool definition before you enable it, rank each tool by risk as in [Unit 5](/ai-for-ibm-i/tools/), and leave free-form SQL such as `--execute-sql` off outside test partitions.",
+        "Keep a person in the loop and roll out in stages. A person approves any tool that changes state before it runs, and someone checks the result afterward. Start with a mock server on fictional data (MCP4i's Lesson 4 designs one), then move to an authorized development partition such as DEV with MCPREAD; never point a new server at production first. Run the check below before you connect, and keep authority-failure auditing (*AUTFAIL) on, so that QAUDJRN records the attempts IBM i refused."
+      ],
+      "bullets": [
+        "Boundary: MCP grants no authority; the IBM i authority of the server's profile decides what it can touch.",
+        "Profile: a dedicated profile such as MCPREAD, class *USER, no special authorities unless granted on purpose, no powerful group or supplemental groups.",
+        "Authority: object authority only to what the tools read, with *PUBLIC checked as well.",
+        "Transport: TLS to Mapepire with the certificate verified; certificate checks off only on test systems.",
+        "Credentials: in the environment or a secrets store, never in prompts, tool arguments, results or YAML.",
+        "Tools: every definition reviewed, read-only by default, free-form SQL off outside test partitions, server versions pinned.",
+        "Data: descriptions, annotations and returned rows treated as data, not instructions.",
+        "People: a person approves any state change before it runs, and the result is verified after.",
+        "Rollout: a mock server first, then an authorized DEV partition, never production first."
+      ],
+      "code": "SELECT AUTHORIZATION_NAME, USER_CLASS_NAME, SPECIAL_AUTHORITIES,\n       GROUP_PROFILE_NAME, SUPPLEMENTAL_GROUP_LIST,\n       LIMIT_CAPABILITIES, STATUS\n  FROM QSYS2.USER_INFO\n WHERE AUTHORIZATION_NAME = 'MCPREAD';",
+      "codeLabel": "SQL · check the MCP profile before you connect",
+      "codeNote": "Expect USER_CLASS_NAME *USER, SPECIAL_AUTHORITIES null (or only an authority you granted on purpose, such as *JOBCTL), GROUP_PROFILE_NAME *NONE, SUPPLEMENTAL_GROUP_LIST null, LIMIT_CAPABILITIES *YES and STATUS *ENABLED. USER_INFO shows a profile only to callers with *OBJOPR and *READ authority to it, so run the check as your security administrator.",
+      "ibmiLens": {
+        "title": "The profile is the boundary, not the YAML",
+        "text": "security.readOnly is a check inside the MCP server, and readOnlyHint is only a hint to the client; neither is IBM i security. What an IBM i MCP server can actually touch is set by the profile it runs as (the one in DB2i_USER, or each person who signs on through the built-in IBM i sign-on), its groups, *PUBLIC and object authority. With *AUTFAIL auditing on, QAUDJRN records the attempts IBM i refused."
+      },
+      "links": [
+        {
+          "label": "Security best practices (MCP docs)",
+          "url": "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices"
+        },
+        {
+          "label": "Local server security (MCP docs)",
+          "url": "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security"
+        },
+        {
+          "label": "Unit 5: Tools, including risk tiers",
+          "url": "/ai-for-ibm-i/tools/"
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Design one read-only MCP tool on paper",
+    "steps": [
+      "Pick one question your support shift asks often, for example \"which five jobs in QBATCH have used the most CPU?\". Work on paper or in an editor; do not connect to any system.",
+      "Name the tool verb_object, such as `list_active_jobs`, and write a description that says what it returns, its row limit and when to use it.",
+      "Write the YAML for IBM's IBM i MCP Server: a source that uses `${DB2i_HOST}`, `${DB2i_USER}` and `${DB2i_PASS}`; the SQL (QSYS2.ACTIVE_JOB_INFO fits this example) with one bound parameter such as `:max_rows`; `FETCH FIRST :max_rows ROWS ONLY` with a `max` on that parameter; and `security.readOnly: true` with `annotations.readOnlyHint: true`.",
+      "List the IBM i authority its profile would need. Read the authorization notes on each IBM i Services page you use: ACTIVE_JOB_INFO shows general job information without special authority, while SYSTEM_ACTIVITY_INFO needs *JOBCTL.",
+      "Write down one thing the tool must never return, such as passwords, card numbers or whole spooled files, and how the profile's authority, not the YAML, keeps it out of reach.",
+      "Check the design against the security checklist in this unit, and note which MCP spec version your host and server speak."
+    ],
+    "check": "You are done when your YAML binds one parameter, caps its rows and keeps readOnly true, and your notes name the profile's authority, one thing the tool must never return and the spec version."
+  },
+  "references": [
+    {
+      "label": "Model Context Protocol specification, revision 2026-07-28",
+      "url": "https://modelcontextprotocol.io/specification/2026-07-28",
+      "why": "The current spec: roles, primitives, transports, extensions and security principles."
+    },
+    {
+      "label": "Key changes in 2026-07-28 (MCP changelog)",
+      "url": "https://modelcontextprotocol.io/specification/2026-07-28/changelog",
+      "why": "Exactly what became stateless, what is new and what is deprecated."
+    },
+    {
+      "label": "Versioning and compatibility (MCP spec 2026-07-28)",
+      "url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning",
+      "why": "Modern and legacy revisions, server/discover and the client and server compatibility matrix."
+    },
+    {
+      "label": "Architecture overview (MCP docs)",
+      "url": "https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture",
+      "why": "A beginner walkthrough of hosts, clients, servers, layers and primitives."
+    },
+    {
+      "label": "Tools (MCP spec 2026-07-28)",
+      "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "why": "Tool definitions, the unknown-tool error, keeping a person in the loop and untrusted annotations."
+    },
+    {
+      "label": "Security best practices (MCP docs)",
+      "url": "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices",
+      "why": "Confused deputy, token passthrough, scope minimization and local server compromise."
+    },
+    {
+      "label": "IBM i MCP Server (IBM, GitHub)",
+      "url": "https://github.com/IBM/ibmi-mcp-server",
+      "why": "IBM's open-source server: YAML SQL tools over Mapepire, its tools guide and release notes."
+    },
+    {
+      "label": "IBM i MCP Server quickstart (IBM project docs)",
+      "url": "https://ibm-d95bab6e.mintlify.app/quickstart",
+      "why": "Prerequisites, environment variables, TLS options and a first tools file."
+    }
+  ],
+  "goDeeper": [
+    {
+      "label": "MCP4i: Learning MCP by Building a Server in RPGLE (learn-ibmi blog; legacy 2025-11-25 handshake)",
+      "url": "/blogs/mcp-on-ibm-i-with-rpgle/",
+      "why": "Deployment, the HTTP instance and the smoke test for the RPGLE server."
+    },
+    {
+      "label": "IBM i MCP Server: Explore Jobs and System Health from VS Code (learn-ibmi blog)",
+      "url": "/blogs/ibmi-mcp-system-monitoring-vscode/",
+      "why": "Startup, HTTP or stdio, and VS Code setup; with 0.7.0, use Node.js 22.17 or later."
+    },
+    {
+      "label": "MCP4i Lesson 4: first mock MCP server",
+      "url": "https://github.com/iNewTech/MCP4i/blob/main/docs/lesson-04-first-mock-server.md",
+      "why": "Practice the protocol on fictional data before any IBM i connection."
+    },
+    {
+      "label": "IBM's ibmi-mcp-tool-builder skill",
+      "url": "https://github.com/IBM/ibmi-mcp-server/blob/v0.7.0/skills/ibmi-mcp-tool-builder/SKILL.md",
+      "why": "IBM's rules for YAML tools: security.readOnly, bound :param_name markers, row limits and validation."
+    },
+    {
+      "label": "A Read-Only MCP Server For Db2 for i (IT Jungle)",
+      "url": "https://www.itjungle.com/2026/10/12/a-read-only-mcp-server-for-db2-for-i/",
+      "why": "Compares IBM's server with a community read-only alternative."
+    }
+  ],
+  "hinglish": "Yeh Part 1 ka aakhri unit (Unit 6) hai. MCP ek common connection language hai: IBM i server ek baar banao, aur kai hosts use kar sakte hain. Naya spec 2026-07-28 stateless hai: initialize handshake nahi, session nahi, har request apna version _meta mein le kar aati hai, aur har server server/discover support karta hai. Lekin MCP authority nahi deta; server kya chhu sakta hai, yeh DB2i_USER profile ki IBM i authority decide karti hai. Pehle mock server, phir authorized DEV partition; production pehle kabhi nahi.",
+  "revision": {
+    "points": [
+      "MCP standardizes how hosts discover and call tools; it grants no IBM i authority and does not make answers correct.",
+      "The host runs one client per server; the model proposes tools, the app chooses resources and the user picks prompts.",
+      "Spec 2026-07-28 is stateless: no initialize or sessions, the version travels in every request's _meta, and servers answer server/discover.",
+      "IBM's IBM i MCP Server runs reviewed SQL from YAML through Mapepire; MCP4i is an RPGLE learning server on the legacy handshake, and MCPLIB is still in development.",
+      "The profile behind the server is the boundary: dedicated and low-authority, TLS verified, credentials only in the environment, a mock first, then an authorized DEV partition."
+    ],
+    "mistake": "Treating readOnly flags, tool annotations or the MCP connection itself as security. The server can touch whatever its IBM i profile's authority allows.",
+    "scenario": "A teammate wants to connect a new MCP server straight to production \"just to try it\", signed on as their own profile, which has *ALLOBJ, because every tool in the YAML is marked read-only.",
+    "answer": "Say no. Start with a mock server, then an authorized DEV partition, using a dedicated low-authority profile such as MCPREAD, verified TLS and credentials in the environment. Read-only flags do not limit an *ALLOBJ profile, and even a SELECT can leak data, slow the system or reset statistics.",
+    "example": {
+      "label": "Check the MCP profile before you connect",
+      "code": "SELECT AUTHORIZATION_NAME, USER_CLASS_NAME, SPECIAL_AUTHORITIES,\n       GROUP_PROFILE_NAME, SUPPLEMENTAL_GROUP_LIST,\n       LIMIT_CAPABILITIES, STATUS\n  FROM QSYS2.USER_INFO\n WHERE AUTHORIZATION_NAME = 'MCPREAD';"
+    }
+  },
+  "quiz": {
+    "slots": [
+      {
+        "id": "mcp-s1",
+        "sectionId": "why-mcp",
+        "variants": [
+          {
+            "id": "mcp-q1a",
+            "question": "Your team builds one MCP server for IBM i so that IBM Bob, VS Code and an in-house chat app can all use it. What has MCP actually standardized?",
+            "options": [
+              "Which IBM i objects each connected host may read or change",
+              "That answers built from the tool results are correct",
+              "How any host discovers the server's tools and then calls them",
+              "How Db2 for i stores the rows that the tools return"
+            ]
+          },
+          {
+            "id": "mcp-q1b",
+            "question": "A manager says: \"Now that our IBM i server speaks MCP, the AI can only do what we allow, so we can skip the authority review.\" What is wrong with that?",
+            "options": [
+              "MCP defines how tools are found and called, not what a profile may touch",
+              "Nothing: the protocol only lets a model call tools marked read-only",
+              "Only stdio servers are limited by MCP, so HTTP servers still need the review",
+              "The review matters only when the model itself runs in the cloud"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mcp-s2",
+        "sectionId": "hosts-clients-servers",
+        "variants": [
+          {
+            "id": "mcp-q2a",
+            "question": "VS Code is connected to two MCP servers: IBM's IBM i MCP Server and a documentation server. How many MCP clients does VS Code run, and what is the IBM i MCP Server?",
+            "options": [
+              "One client shared by both servers; the IBM i server is the partition itself",
+              "Two clients, one per server; the IBM i server is the partition itself",
+              "One client shared by both servers; the IBM i server is a separate program",
+              "Two clients, one per server; the IBM i server is a program that reaches IBM i"
+            ]
+          },
+          {
+            "id": "mcp-q2b",
+            "question": "A colleague's architecture sketch shows the model connecting straight to Db2 for i. Which correction is right?",
+            "options": [
+              "The model connects to Mapepire by itself, and the MCP server only lists the tools",
+              "The model proposes; the host's client calls a server that uses an IBM i profile",
+              "IBM i itself is the MCP server, so each call runs inside QSYS without a profile",
+              "One shared client serves every host, and it signs on to IBM i as QSECOFR"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mcp-s3",
+        "sectionId": "hosts-clients-servers",
+        "variants": [
+          {
+            "id": "mcp-q3a",
+            "question": "You want to try IBM's server on your own laptop, launched by your editor, with the IBM i connection details in a local environment file. Which transport fits?",
+            "options": [
+              "stdio: the editor starts the server and talks to it over stdin and stdout",
+              "Streamable HTTP, because stdio cannot pass IBM i credentials to a server",
+              "HTTP+SSE, because the current spec recommends it for servers on one machine",
+              "stdio, but only after an OAuth 2.1 sign-in, which every stdio server needs"
+            ]
+          },
+          {
+            "id": "mcp-q3b",
+            "question": "Your team wants one shared MCP server on a Linux host that several developers' AI tools reach over the network. Which choice fits?",
+            "options": [
+              "stdio, with each developer's host passing the IBM i password as a tool argument",
+              "stdio over a shared drive, so every host starts the same server process",
+              "Streamable HTTP, using OAuth 2.1 if the server needs authorization",
+              "The deprecated HTTP+SSE transport, because only it supports many clients"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mcp-s4",
+        "sectionId": "tools-resources-prompts",
+        "variants": [
+          {
+            "id": "mcp-q4a",
+            "question": "Your IBM i MCP server can supply the SQL DDL for APPLIB/ORDERS, and the host app attaches it as context whenever someone works on ORD100R. Which primitive fits best?",
+            "options": [
+              "A tool, because the model must call it each time it needs the DDL",
+              "A resource, since the host app decides when to include it as context",
+              "A prompt, because the DDL is text that ends up in the model's context",
+              "A read-only tool, because only tools may read data from IBM i"
+            ]
+          },
+          {
+            "id": "mcp-q4b",
+            "question": "Which pairing of an IBM i example and an MCP primitive is right?",
+            "options": [
+              "Prompt: ending job 123456/DEMOUSER/NIGHTLY, run whenever the model decides to",
+              "Tool: a support-shift briefing template that the user picks as a slash command",
+              "Resource: the DDL for ORDDTL, which the host app attaches to the conversation",
+              "Resource: a call to stored procedure GETORDSTS, made whenever the model asks"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mcp-s5",
+        "sectionId": "tools-resources-prompts",
+        "variants": [
+          {
+            "id": "mcp-q5a",
+            "question": "A server offers a prompt named explain_program_dependencies whose text mentions the tools list_objects and get_job_log. A user picks it. What happens?",
+            "options": [
+              "The server runs both tools straight away, because the prompt names them",
+              "The user's profile gains authority to the objects the prompt mentions",
+              "Host approval is skipped for both tools, since the user already chose the prompt",
+              "The template shapes the conversation; each tool still needs its own call"
+            ]
+          },
+          {
+            "id": "mcp-q5b",
+            "question": "A vendor's MCP server ships a \"support-shift briefing\" prompt. Someone claims that picking it gives the AI operator rights for the shift. What is accurate?",
+            "options": [
+              "It is only a template; authority still comes from the server's IBM i profile",
+              "It is true whenever the prompt text includes special values like *JOBCTL or *ALLOBJ",
+              "It is true, but only until the user closes that chat session in the host",
+              "It is true once the user confirms the prompt in the host's approval dialog"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mcp-s6",
+        "sectionId": "spec-2026-07-28",
+        "variants": [
+          {
+            "id": "mcp-q6a",
+            "question": "Which statement describes how the current, stateless MCP revision works?",
+            "options": [
+              "Clients send initialize first, then reuse the Mcp-Session-Id on every later call",
+              "The server keeps a session for each client and uses ping to keep that session alive",
+              "Clients must call server/discover first, or the server rejects every later request",
+              "Each request names its own version and capabilities; no session is set up"
+            ]
+          },
+          {
+            "id": "mcp-q6b",
+            "question": "You are updating a legacy MCP client to the current stateless revision. Which change is required?",
+            "options": [
+              "Store the Mcp-Session-Id from initialize and send it on every request",
+              "Send the version and client capabilities inside every request's _meta",
+              "Send ping every minute so that the server keeps your capabilities on file",
+              "Call server/discover once, then leave the version out of all later requests"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mcp-s7",
+        "sectionId": "spec-2026-07-28",
+        "variants": [
+          {
+            "id": "mcp-q7a",
+            "question": "A host that speaks only the current stateless revision is pointed at a server that supports only the legacy initialize handshake. What does the spec's compatibility matrix say?",
+            "options": [
+              "The pairing fails; use a dual-era client or server and label versions",
+              "It works, because servers must always accept any newer protocol version",
+              "It works once the client sends ping before its first tools/call",
+              "It fails over stdio only; over HTTP the two revisions interoperate fine"
+            ]
+          },
+          {
+            "id": "mcp-q7b",
+            "question": "You find a blog example that sends initialize with protocolVersion 2025-11-25 before calling tools, and your new host speaks only the current revision. What is the most useful habit?",
+            "options": [
+              "Delete the initialize call; the rest of the example then works as written",
+              "Ignore the version; JSON-RPC 2.0 makes every MCP revision compatible",
+              "Confirm and note the spec version the example was written for",
+              "Add an Mcp-Session-Id header so the modern host accepts the example"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mcp-s8",
+        "sectionId": "ibm-i-mcp-server",
+        "variants": [
+          {
+            "id": "mcp-q8a",
+            "question": "How does IBM's IBM i MCP Server define a tool, and where should the IBM i password come from?",
+            "options": [
+              "SQL the model writes at run time; the password typed into the chat prompt",
+              "Reviewed SQL in a YAML file; the password from DB2i_PASS in the environment",
+              "An RPG program per tool; the password passed as a tool argument on each call",
+              "Reviewed SQL in a YAML file; the password written into each tool's statement"
+            ]
+          },
+          {
+            "id": "mcp-q8b",
+            "question": "A YAML tool for the IBM i MCP Server has an UPDATE of APPLIB/ORDERS as its statement and no security block. What happens?",
+            "options": [
+              "It runs, because the client shows a readOnlyHint warning to the user first",
+              "It runs, but only for callers whose prompts mention the word UPDATE",
+              "The server rewrites the UPDATE as a SELECT so the tool stays read-only",
+              "The tools file is rejected at load time, since read-only is the default"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mcp-s9",
+        "sectionId": "mcp4i-and-mcplib",
+        "variants": [
+          {
+            "id": "mcp-q9a",
+            "question": "Which description matches MCPLIB?",
+            "options": [
+              "IBM's Node.js server that turns reviewed SQL in YAML into tools over Mapepire",
+              "iNewTech's ten-lesson bootcamp with a single RPGLE CGI server, in source form",
+              "An RPGLE app from the MCP4i project for running many servers, still unfinished",
+              "The MCP project's official shared library of standard tool names for IBM i servers"
+            ]
+          },
+          {
+            "id": "mcp-q9b",
+            "question": "A colleague says: \"MCP4i is just the RPG version of IBM's IBM i MCP Server.\" What is the accurate correction?",
+            "options": [
+              "Right: MCP4i is IBM's supported RPG port of that same Node server, kept in sync",
+              "Separate projects: MCP4i teaches MCP in RPGLE; IBM's runs YAML SQL tools in Node",
+              "Reversed: IBM's server began life as a Node.js port of the MCP4i RPGLE source code",
+              "Right: both share one codebase, and MCP4i just compiles it with CRTSQLRPGI"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mcp-s10",
+        "sectionId": "mcp-security-checklist",
+        "variants": [
+          {
+            "id": "mcp-q10a",
+            "question": "Every YAML tool on your server sets security.readOnly: true and readOnlyHint: true. What actually decides which IBM i data the server can read?",
+            "options": [
+              "The readOnlyHint annotation, which IBM i checks before each statement runs",
+              "The tool descriptions, which the model must follow when it builds a call",
+              "The MCP protocol version, which limits every server to SELECT statements",
+              "Authority of the profile the server signs on as, including groups and *PUBLIC"
+            ]
+          },
+          {
+            "id": "mcp-q10b",
+            "question": "Your MCP profile MCPREAD has LMTCPB(*YES). A reviewer says that makes it safe to give the profile *ALLOBJ \"just for testing\". Why is that wrong?",
+            "options": [
+              "LMTCPB limits command lines, not SQL, and *ALLOBJ opens almost all data",
+              "LMTCPB(*YES) already blocks every SQL statement other than SELECT and WITH",
+              "It is fine on a development partition, because QAUDJRN undoes any change",
+              "It is fine as long as every tool keeps readOnlyHint set to true in the YAML"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

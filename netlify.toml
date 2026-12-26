@@ -3,6 +3,9 @@
   publish = "netlify-dist"
 [build.environment]
   NODE_VERSION = "22"
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
 [[headers]]
   for = "/*"
   [headers.values]
@@ -10,3 +13,9 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "DENY"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self' https://www.clarity.ms https://*.clarity.ms; connect-src 'self' https://*.supabase.co https://*.clarity.ms; img-src 'self' data: blob: https://*.clarity.ms; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+[[headers]]
+  for = "/api/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    X-Robots-Tag = "noindex"

@@ -43,3 +43,6 @@ netlify-dist/
 *.tar.gz
 
 *.tsbuildinfo
+
+# AI track answer key plaintext (encrypted copy lives in netlify/lib)
+/private/

@@ -15,6 +15,7 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm run check:functions
       - run: npm run docs
       - run: git diff --exit-code -- docs
       - run: npm run build:netlify

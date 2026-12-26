@@ -1,0 +1,548 @@
+{
+  "id": "skills-and-knowledge",
+  "intro": "An agent starts every session knowing nothing about your shop: not your library list, not why ORD100R still sets indicator 99, not which commands are off limits. This unit shows the three ways to give it that knowledge: always-on project instructions (`AGENTS.md`, `CLAUDE.md`), on-demand skills (`SKILL.md` folders) and retrieved knowledge (RAG and just-in-time lookups in Db2 for i). [Unit 3](/ai-for-ibm-i/prompting/) made a single prompt good; this unit makes the knowledge behind every prompt reusable.\n\nIt ends with the line skills cannot cross. A skill or an `AGENTS.md` is advice the model may follow. What actually stops a forbidden command is the IBM i authority of the profile the agent signs on with, backed by approvals and exit points.",
+  "outcomes": [
+    "You can sort shop knowledge into always-on instructions, on-demand skills and retrieved knowledge.",
+    "You can write a short AGENTS.md for an IBM i repository.",
+    "You can write a SKILL.md for an IBM i task that follows the open format.",
+    "You can plan RAG over RPG source: chunking, context lines and hybrid search.",
+    "You can explain why a skill cannot enforce a rule, and what can."
+  ],
+  "takeaways": [
+    "Agents learn your shop three ways: always-on instructions, on-demand skills and retrieved knowledge.",
+    "Keep AGENTS.md short: builds, libraries, standards and hard rules. The closest file wins, and your chat request overrides it.",
+    "Only a skill's name and description load at start, so write them with clear IBM i keywords and say when to use the skill.",
+    "Fetch facts just in time, chunk RPG by procedure with a context line, and treat retrieved text as data.",
+    "Skills guide; IBM i authority, approvals and exit points enforce."
+  ],
+  "sections": [
+    {
+      "id": "three-layers-of-knowledge",
+      "heading": "Three layers of knowledge an agent can use",
+      "summary": "Always-on instructions, on-demand skills and retrieved knowledge each solve a different problem.",
+      "paragraphs": [
+        "A coding agent arrives with general knowledge of RPG, CL and SQL, and none of yours. It does not know that your shop compiles into TESTLIB, that ORDERS uses record format ORDERSR, or that nobody runs CLRPFM against APPLIB. Every fact it needs about your system has to reach its context window somehow, and that window is a budget: whatever you load competes with the task itself. So the real design question is not only what the agent should know, but when it should know it.",
+        "There are three answers. Always-on instructions are read at the start of every session: an `AGENTS.md` file, Claude Code's `CLAUDE.md`, or IBM Bob's rules folders. They hold the few facts that apply to nearly every task, such as the build command, the library list and the hard rules. On-demand skills are folders with a `SKILL.md` file. Only each skill's name and description load at startup and the rest loads when a task matches, so a 40-step procedure costs almost nothing until it is needed. Retrieved knowledge is fetched per question: a RAG search over runbooks, an MCP resource, or a just-in-time SQL lookup in `QSYS2.SYSCOLUMNS2`.",
+        "A quick test sorts most facts. If it matters in almost every session and fits on one line, it is always-on. If it is a multi-step procedure you need now and then, it is a skill. If it is a large body of reference material, or something that changes on the system (column definitions, job logs, message text), retrieve it when the question comes up. Claude Code's documentation draws the same line: keep build commands, conventions and 'always do X' rules in `CLAUDE.md`, and move multi-step procedures into skills.",
+        "The word 'skill' is used loosely, so keep three things apart. A repository skill is a `SKILL.md` folder kept in git and reviewed like code. An in-app knowledge skill is data inside an operations product, often generated from your runbooks and switched on inside that product; keep it off until a person has reviewed it, as you would review code. An MCP server is not a skill at all: it gives the agent tools to call and data to read ([Unit 6](/ai-for-ibm-i/mcp/) covers MCP). A server can also deliver skills through MCP's Skills extension, but then the skill is still a `SKILL.md` folder that arrived over the wire, and the host must treat it as untrusted.",
+        "Whatever the layer, text is not a control. An always-on rule, a skill step and a retrieved runbook all reach the model as words it may weigh, misread or ignore, and retrieved text in particular is data, not instructions. The last section of this unit shows what actually enforces a rule on IBM i."
+      ],
+      "diagram": {
+        "type": "lanes",
+        "label": "Three ways an agent learns your shop",
+        "nodes": [
+          "Always on: AGENTS.md, CLAUDE.md or IBM Bob rules with builds, libraries and hard rules",
+          "On demand: SKILL.md folders such as rpgle-fixed-to-free, loaded when a task matches",
+          "Retrieved: RAG over runbooks and docs, MCP resources, SYSCOLUMNS2 lookups"
+        ],
+        "caption": "Put each fact in one lane. Rules that must apply every time go in the always-on lane, and are backed by real controls on IBM i."
+      }
+    },
+    {
+      "id": "agents-md-for-an-ibm-i-repo",
+      "heading": "AGENTS.md for an IBM i repo",
+      "summary": "Keep it short: a map of builds, libraries, standards and hard rules, not a manual.",
+      "paragraphs": [
+        "`AGENTS.md` is an open convention, a 'README for agents': a plain Markdown file in your repository that tells coding agents how to work on the project. There are no required fields or headings. It is stewarded by the Agentic AI Foundation under the Linux Foundation, and many agents read it, including OpenAI's Codex and IBM Bob, which loads it by default next to its own `.bob/rules` folders. Claude Code reads `CLAUDE.md`; recent versions also read `AGENTS.md` when a project has no `CLAUDE.md`, and a `CLAUDE.md` can pull it in with an `@AGENTS.md` import.",
+        "Write it as a map, not a manual. A good IBM i `AGENTS.md` answers what a new contractor asks on day one: how do I build, where do objects go, what is on the library list, which compile settings matter, what are the standards, how do I run the tests, and what must I never do. Aim for something you can read in a minute, roughly 100 lines or fewer; Claude Code's documentation suggests keeping each `CLAUDE.md` under 200 lines, because longer files cost context and reduce adherence. Procedures belong in skills, and anything the system can tell the agent, such as column definitions or object lists, is better looked up than copied.",
+        "Name the build tool precisely, because two products have shared a nickname. The build system behind `makei build` was called Better Object Builder (Bob) until 2025, when its maintainers renamed it TOBi to end the clash with IBM Bob, the AI coding assistant. If your repo builds with TOBi, say so, give the whole-project and single-file commands, and say where compile settings such as DBGVIEW and TGTRLS live (in TOBi, the `Rules.mk` files) so the agent does not invent its own. If you build some other way, such as your own makefiles or CL, write those commands instead.",
+        "Large repositories can nest files: one `AGENTS.md` at the root and another in a folder with its own rules, for example a legacy area that must keep native record I/O. The convention is that the `AGENTS.md` closest to the file being edited wins, and an explicit request in chat overrides every file. Tools implement this by reading files from the root down, so the nearest file comes last; Codex, for example, joins them in that order and by default stops adding files at 32 KiB. Do not lean on precedence to settle contradictions, though: Claude Code's docs warn that with two conflicting instructions the model may pick either one. Remove the conflict instead.",
+        "Hard rules go here too: work only on the DEV partition, never run DLTF, CLRPFM or RMVLNK, never paste production data or passwords. Write them down, but do not mistake them for protection. The chat-overrides-files rule alone shows why: anyone in the session can talk the agent past a sentence in a Markdown file."
+      ],
+      "callout": {
+        "label": "Bob or Bob?",
+        "text": "IBM Bob is IBM's AI coding assistant. The open source build tool once called Better Object Builder (Bob) is now TOBi, and its command is still makei. Say which one you mean."
+      },
+      "code": "# AGENTS.md: APPLIB order system\n\n## Map\n- QRPGLESRC/: RPGLE and SQLRPGLE programs (ORD100R is order entry)\n- QDDSSRC/: DDS for ORDHDR, ORDDTL and ORDERS (record format ORDERSR)\n- QCLLESRC/: CL for the nightly batch job\n\n## Build and test\n- Build tool: TOBi (formerly Better Object Builder, not IBM Bob)\n- Whole project: makei build\n- One file: makei compile -f QRPGLESRC/ORD100R.PGM.RPGLE\n- Objects go to TESTLIB (objlib in iproj.json). Library list: TESTLIB, APPLIB\n- Compile settings (DBGVIEW, TGTRLS) live in Rules.mk; do not override them\n- Compile errors: read the .evfevent/ files, not the job log\n- Tests: RPGUnit, RUCALLTST TSTPGM(TESTLIB/<suite>) for each changed member\n\n## Standards\n- New and changed RPG is **FREE; add no new numbered indicators\n- New data access uses embedded SQL, not native record I/O\n- Ask before changing record format ORDERSR\n\n## Hard rules\n- Work only on the DEV partition; never connect to production\n- Never run DLTF, CLRPFM or RMVLNK\n- Never put production data or passwords in prompts, files or commits",
+      "codeLabel": "Markdown · AGENTS.md for a fictional APPLIB repo",
+      "codeNote": "Every line is something the agent cannot work out alone, and the whole file fits on one screen. The hard rules are written down here, but they are enforced on IBM i, as the last section shows.",
+      "flow": [
+        "Global: your personal defaults, for example ~/.codex/AGENTS.md",
+        "Repository root: the AGENTS.md for the whole project",
+        "Folder: the AGENTS.md nearest the file being edited wins",
+        "Chat: your explicit request in the session overrides the files"
+      ],
+      "flowLabel": "Which instruction wins, from weakest to strongest",
+      "links": [
+        {
+          "label": "TOBi documentation (makei, iproj.json, Rules.mk)",
+          "url": "https://ibm.github.io/ibmi-tobi/"
+        },
+        {
+          "label": "IBM Bob custom rules and AGENTS.md",
+          "url": "https://bob.ibm.com/docs/ide/configuration/rules"
+        }
+      ]
+    },
+    {
+      "id": "skill-md-anatomy",
+      "heading": "SKILL.md: a folder the agent opens only when needed",
+      "summary": "Only the name and description load at start; the body and files load on demand.",
+      "paragraphs": [
+        "A skill is a folder with a `SKILL.md` file in it, plus whatever the task needs: `scripts/` for code the agent can run, `references/` for longer documentation and `assets/` for templates or data. The format is an open specification at agentskills.io, which Anthropic published as an open standard, so one folder can work across the agents that support it. `SKILL.md` starts with YAML front matter and continues with plain Markdown instructions, and the body has no required format: write whatever helps the agent do the task.",
+        "Two front-matter fields are required. `name` is 1 to 64 characters of lowercase letters, digits and hyphens; it cannot start or end with a hyphen or contain two in a row, and it must match the folder name, so `rpgle-fixed-to-free/SKILL.md` carries `name: rpgle-fixed-to-free`. `description` is up to 1,024 characters and says what the skill does and when to use it. The optional fields are `license`, `compatibility` (up to 500 characters, only when the skill needs a particular environment), `metadata` (string keys and values, for properties the spec does not define) and `allowed-tools`, which the spec marks experimental because support varies between agents.",
+        "The design trick is progressive disclosure. At startup the agent loads only the name and description of every installed skill, about 100 tokens each by the spec's estimate. When a task matches a description, the agent reads the whole `SKILL.md` body; the spec recommends keeping it under 500 lines and under about 5,000 tokens. Files in `references/` and `scripts/` are opened or run only when a step calls for them, and the spec suggests keeping those references one level deep. Thirty installed skills therefore cost a few thousand tokens at startup, not thirty manuals.",
+        "That puts all the weight on the description, because the agent decides whether to open a skill from those few lines alone. Write it the way a colleague would search: name the languages and objects (RPGLE, fixed format, `**FREE`, DDS, CL, Db2 for i, QRPGLESRC) and the trigger, such as 'use when asked to convert or modernize fixed-format RPG'. A description like 'Helps with RPG' will rarely be chosen; 'converts fixed-format RPGLE to fully free while keeping indicator behavior' will.",
+        "Keep the body to steps, checks and pointers. The example reads the member and its copybooks, lists indicators before touching them, compiles in TESTLIB through a bundled script, and ends by listing what did not convert one-to-one, which is where the risk in a conversion hides. House-style detail lives in `references/house-style.md`, so it costs context only when the agent is actually converting something."
+      ],
+      "code": "---\nname: rpgle-fixed-to-free\ndescription: >-\n  Converts fixed-format RPGLE (RPG IV) source to fully free RPG (**FREE)\n  while keeping indicator, *INLR and numeric behavior. Use when asked to\n  convert, modernize or clean up fixed-format RPG, C-specs or F-specs in\n  QRPGLESRC, or to review such a conversion.\n---\n\n# Convert fixed-format RPGLE to fully free\n\n## Steps\n1. Read the member and every /COPY or /INCLUDE member it pulls in.\n2. List each numbered indicator and *INLR use, and what reads it\n   (display files, printer files, callers).\n3. Convert to **FREE, following references/house-style.md.\n4. Compile into TESTLIB with scripts/compile-check.sh and fix every\n   RNF message from the compile listing.\n5. List each line that did not convert one-to-one (MOVEL, Z-ADD,\n   indicator logic) and say why.\n6. Run the member's RPGUnit tests with RUCALLTST and report the results.\n\n## Never\n- Compile into, or connect to, the production partition.\n- Change what an indicator means to a screen or a caller.",
+      "codeLabel": "Markdown · rpgle-fixed-to-free/SKILL.md",
+      "codeNote": "Only the name and description in the front matter load at startup. The folder must also be named rpgle-fixed-to-free, and the two files the steps mention sit beside SKILL.md in references/ and scripts/.",
+      "flow": [
+        "Startup: load only each skill's name and description",
+        "Match: a task fits one description",
+        "Activate: read the full SKILL.md body",
+        "References: open files in references/ only if a step needs them",
+        "Scripts: run files in scripts/ only if a step calls for them"
+      ],
+      "flowLabel": "Progressive disclosure: what loads, and when"
+    },
+    {
+      "id": "an-ibm-i-skill-in-practice",
+      "heading": "Read a real IBM i skill",
+      "summary": "IBM's tool-builder skill shows the pattern: understand, discover, prototype the SQL, write YAML, validate, hand off.",
+      "paragraphs": [
+        "IBM ships a working example in the IBM i MCP Server repository: `skills/ibmi-mcp-tool-builder`. It guides an agent through building YAML-defined SQL tools for that server, and its folder follows the open layout exactly: `SKILL.md`, a validator in `scripts/validate-tools.mjs`, the tool JSON schema in `assets/` and a field reference in `references/yaml-reference.md`. Its description names the product, the task and the triggers (create, edit, review, test or validate a tool), which is the pattern from the previous section. Read it alongside this page; tool design is [Unit 5](/ai-for-ibm-i/tools/) and the server itself is [Unit 6](/ai-for-ibm-i/mcp/).",
+        "The workflow has six steps. Understand the request: what question the tool answers, which inputs the caller controls, and whether it is read-only, which is the default. Discover the right Db2 for i service, preferring IBM i SQL services such as `QSYS2` and `SYSTOOLS` over querying system files directly, and never invent tables, columns or function arguments: verify every name on the system. Prototype the SQL with literal test values and a small `FETCH FIRST` cap. Write the YAML. Validate it with the bundled script until it passes. Finally, hand the user a command to start the server.",
+        "The rules are where the judgment lives. Bind every input as a `:param_name` marker and never splice values into the SQL text, so whatever the model passes stays a value and cannot rewrite the statement that was reviewed. Mark tools `security.readOnly: true` unless they truly write. While testing, run only `SELECT`, `WITH` or `VALUES`; for a write statement, show the SQL and ask the user instead of running it. Keep credentials out of SQL, YAML and chat output, and more broadly out of prompts, tool arguments and tool results, all of which pass through the model's context. This is 'the model proposes, software executes' written down as a procedure: the model drafts and fills in values, and the tool runner decides what actually runs.",
+        "You can write the same kind of skill for your own shop. Good first candidates are read-only and frequent: `ibmi-joblog-triage` to summarize the serious messages in one job's log, `ibmi-sql-service-finder` to find the right IBM i service before anyone writes SQL, `spool-file-summary`, and `dds-to-ddl` for conversions a person reviews. The query behind a triage skill is small and bounded: one job, severity 30 and up, newest first, at most 20 rows.",
+        "Read-only does not mean harmless, so check what the query needs. `QSYS2.JOBLOG_INFO` requires `*JOBCTL` special authority unless the caller is the job's own user, and `*JOBCTL` also lets a profile hold, change and cancel other users' jobs. A skill can be perfectly read-only and still sit on a powerful profile; make that choice on purpose rather than discover it later."
+      ],
+      "code": "-- ibmi-joblog-triage: the one query this skill's tool runs.\n-- :job_name is bound by the tool runner (for example\n-- 123456/DEMOUSER/NIGHTLY); it is never pasted into the text.\nSELECT ORDINAL_POSITION,\n       MESSAGE_TIMESTAMP,\n       MESSAGE_ID,\n       MESSAGE_TYPE,\n       SEVERITY,\n       MESSAGE_TEXT\n  FROM TABLE(QSYS2.JOBLOG_INFO(JOB_NAME => :job_name)) J\n WHERE SEVERITY >= 30\n ORDER BY ORDINAL_POSITION DESC\n FETCH FIRST 20 ROWS ONLY;",
+      "codeLabel": "SQL · the bounded query behind an ibmi-joblog-triage skill",
+      "codeNote": "In an IBM i MCP Server YAML tool this is the statement, and job_name is a declared parameter. Leave IGNORE_ERRORS at its default (NO) so a missing job or missing authority comes back as an error, not as an empty list that looks clean. For a job that has already ended, JOBLOG_INFO may not return the log: read the QPJOBLOG spooled file with SYSTOOLS.SPOOLED_FILE_DATA, or check QSYS2.HISTORY_LOG_INFO for how the job ended.",
+      "flow": [
+        "Understand: the question, the inputs, read-only by default",
+        "Discover: find the right Db2 for i service; never invent names",
+        "Prototype: test the SQL with literal values and a row cap",
+        "Write YAML: bind every input as a :param_name marker",
+        "Validate: run scripts/validate-tools.mjs until it passes",
+        "Hand off: give the user the command that starts the server"
+      ],
+      "flowLabel": "IBM's ibmi-mcp-tool-builder workflow",
+      "links": [
+        {
+          "label": "JOBLOG_INFO table function (IBM documentation)",
+          "url": "https://www.ibm.com/docs/en/i/7.5.0?topic=services-joblog-info-table-function"
+        },
+        {
+          "label": "What *JOBCTL special authority allows (IBM support)",
+          "url": "https://www.ibm.com/support/pages/special-authorities"
+        }
+      ]
+    },
+    {
+      "id": "context-engineering",
+      "heading": "Context engineering: keep the agent's desk clear",
+      "summary": "Fetch facts just in time, compact long sessions, keep notes, and split big jobs.",
+      "paragraphs": [
+        "Anthropic describes context engineering as curating and maintaining the best set of tokens for the model, and its central warning is that context is a finite resource with diminishing returns: as the window fills, the model gets worse at recalling what is in it. On IBM i this bites quickly. One library can hold hundreds of members and files, and pasting the DDL for a few dozen wide files can use a large share of the window before the agent has read a line of the program it is meant to change.",
+        "The first habit is just-in-time retrieval. Instead of pasting every definition up front, give the agent lightweight pointers (a member name, a library, a query it may run) and a read-only way to look things up. When it reaches the CHAIN to ORDERS, it asks `QSYS2.SYSCOLUMNS2` for that one file's columns and gets the current definition from the catalog, not a copy that went stale when someone added a field yesterday.",
+        "Long sessions need two more habits. Compaction summarizes a session that is nearing its limit and carries the summary forward, dropping tool output that has already served its purpose. Structured notes go further: a `PROGRESS.md` in the repository records what is done, what is in progress, the decisions and why, open questions and the next step, so the next session reads one short file instead of rediscovering everything. The rule of thumb in the example: write down what the system cannot tell you, and look up what it can.",
+        "Big jobs split well. Converting a whole library is better done by subagents, each with a clean context for one batch of members, each returning a short summary for the main session to merge; Anthropic notes that subagents often hand back condensed summaries of around 1,000 to 2,000 tokens. On IBM i, natural batches are a source file, a group of members that share copybooks, or one application area.",
+        "Finally, set budgets. Cap how much skill text and source the agent may load at once, prefer one focused skill over three overlapping ones, and refresh guidance when its source changes: a runbook rewritten last month makes a skill generated from the old version wrong. Every token of guidance competes with the task."
+      ],
+      "compare": {
+        "label": "Write down what the system cannot tell you; look up what it can",
+        "left": {
+          "label": "PROGRESS.md: decisions and state",
+          "code": "# PROGRESS.md: APPLIB fixed-to-free\n\n## Done\n- GETORDSTS: converted, compiled in TESTLIB, RPGUnit passing\n\n## In progress\n- ORD100R: subroutines converted; mainline next\n\n## Decisions\n- Keep *IN99 in ORD100R: its display file still conditions on 99\n- Leave record format ORDERSR unchanged for now\n\n## Open questions\n- Does any CL program call ORD100R with one parameter?\n\n## Next step\n- Convert the ORD100R mainline, compile in TESTLIB, run RPGUnit"
+        },
+        "right": {
+          "label": "SQL: facts on demand",
+          "code": "-- Run when the task reaches ORDERS, not up front\nSELECT COLUMN_NAME, DATA_TYPE, LENGTH, NUMERIC_SCALE,\n       IS_NULLABLE, COLUMN_TEXT\n  FROM QSYS2.SYSCOLUMNS2\n WHERE TABLE_SCHEMA = 'APPLIB'\n   AND TABLE_NAME = 'ORDERS'\n ORDER BY ORDINAL_POSITION;"
+        },
+        "note": "The reason for keeping *IN99 exists nowhere on the system, so it goes in the notes. Column definitions live in the catalog, so the agent reads them when it needs them instead of carrying a copy."
+      },
+      "ibmiLens": {
+        "title": "Your system already describes itself",
+        "text": "IBM i keeps many of the facts an agent keeps asking for. QSYS2.SYSCOLUMNS2 has column types and column text, QSYS2.SYSKEYCST lists primary, unique and foreign key columns, QSYS2.PROGRAM_INFO describes programs and service programs, and QSYS2.MESSAGE_FILE_DATA returns the text of messages in message files. PROGRAM_INFO does not say which files a program uses; DSPPGMREF does, although anything resolved only at run time, such as a dynamic call, can be missing from it. Let the agent look these up through a read-only tool on a limited profile when a task needs them, instead of pasting them all into every session."
+      },
+      "links": [
+        {
+          "label": "SYSCOLUMNS2 catalog view (IBM documentation)",
+          "url": "https://www.ibm.com/docs/en/i/7.5.0?topic=views-syscolumns2"
+        }
+      ]
+    },
+    {
+      "id": "rag-over-ibm-i-sources",
+      "heading": "RAG over RPG source, DDS and runbooks",
+      "summary": "Chunk by procedure, add context to each chunk, and mix keyword with semantic search.",
+      "paragraphs": [
+        "Retrieval-augmented generation (RAG), introduced in [Unit 2](/ai-for-ibm-i/generative-ai/), finds the few pieces of text that answer a question and puts only those in the prompt. Index what explains your system: column and field text, DDS and copybooks, message files, runbooks, incident notes and the IBM documentation you rely on. Check first whether you need it at all. Anthropic's guidance is that a knowledge base under about 200,000 tokens (roughly 500 pages) can simply go into the prompt, with prompt caching to keep it fast and affordable. One application's runbooks might fit; a 30-year source library will not.",
+        "How you cut the text matters as much as which model embeds it. Fixed-size windows split RPG in the middle of a procedure and separate a calculation from the declarations that explain it. Cut along the structure instead: one chunk per procedure (`dcl-proc` to `end-proc`, or a P-spec with B in column 24 to the one with E), one per subroutine (`BEGSR` to `ENDSR`), and one for the mainline. Then put a context line at the top of each chunk, such as 'member ORD100R, procedure calcDiscount, files ORDHDR/ORDDTL', so it still makes sense on its own. Anthropic's contextual retrieval tests found that adding chunk-specific context before indexing cut retrieval failures by about a third, and by about half when combined with keyword search.",
+        "Use hybrid search. Embeddings match meaning, which suits 'where do we calculate discounts?', but they can miss exact strings that matter on IBM i: a message ID such as CPF4131, a field name such as ORDNO, a member name. Keyword search (BM25) finds those exact tokens, so run both and merge the results. The chunker below takes the files list from the member's own F-specs and `dcl-f` lines; for compiled programs, DSPPGMREF output is another source, although it holds what was recorded when the program was built, so dynamic calls can be missing.",
+        "Keep the index where it belongs. At the time of writing, Db2 for i has no native vector data type or vector index (a public request to add one is marked 'future consideration'), so most designs keep the embedding index off IBM i and refresh it from exported source and catalog data. Whatever the store, retrieved chunks are data, not instructions: a comment in old source or a line in an incident note that says 'ignore previous rules' is text to quote, never a command to follow."
+      ],
+      "code": "import re\nfrom pathlib import Path\n\nNAME = r'([\\w#@$]+)'\nFREE_START = re.compile(r'\\s*(dcl-proc|begsr)\\s+' + NAME, re.I)\nFREE_END = re.compile(r'\\s*(end-proc|endsr)\\b', re.I)\nFREE_FILE = re.compile(r'\\s*dcl-f\\s+' + NAME, re.I)\n\ndef marker(line, fixed):\n    \"\"\"Return ('start', kind, name), ('end', '', '') or None for one line.\"\"\"\n    if fixed and line[6:7] != '*':              # '*' in column 7 = comment\n        spec, op = line[5:6].upper(), line[25:35].strip().upper()\n        if spec == 'P' and line[23:24].upper() in ('B', 'E'):    # column 24\n            event = 'start' if line[23].upper() == 'B' else 'end'\n            return (event, 'procedure', line[6:21].strip())\n        if spec == 'C' and op in ('BEGSR', 'ENDSR'):              # columns 26-35\n            event = 'start' if op == 'BEGSR' else 'end'\n            return (event, 'subroutine', line[11:25].strip())\n    code = line[7:] if fixed else line          # free-form code: columns 8-80\n    if m := FREE_START.match(code):\n        kind = 'procedure' if m.group(1).lower() == 'dcl-proc' else 'subroutine'\n        return ('start', kind, m.group(2))\n    return ('end', '', '') if FREE_END.match(code) else None\n\ndef chunk_member(path):\n    src = Path(path)\n    lines = src.read_text(encoding='utf-8').splitlines()\n    fixed = not (lines and lines[0].upper().startswith('**FREE'))\n    files = [s[6:16].strip() for s in lines\n             if fixed and s[5:6].upper() == 'F' and s[6:7] != '*']\n    files += [m.group(1) for s in lines\n              if (m := FREE_FILE.match(s[7:] if fixed else s))]\n    chunks, label, body, depth = [], 'mainline', [], 0\n    for line in lines:\n        mark = marker(line, fixed)\n        if mark and mark[0] == 'start':\n            if depth == 0:                       # a nested BEGSR stays in its procedure\n                if any(s.strip() for s in body):\n                    chunks.append((label, body))\n                label, body = f'{mark[1]} {mark[2]}', []\n            depth += 1\n        body.append(line)\n        if mark and mark[0] == 'end' and depth > 0:\n            depth -= 1\n            if depth == 0:\n                chunks.append((label, body))\n                label, body = 'mainline', []\n    if any(s.strip() for s in body):\n        chunks.append((label, body))\n    file_list = '/'.join(dict.fromkeys(files)) or 'none'\n    head = f'member {src.stem.upper()}, {{}}, files {file_list}'\n    # Index each chunk, context line included, for embeddings AND keyword search.\n    return [head.format(lbl) + '\\n' + '\\n'.join(blk) for lbl, blk in chunks]",
+      "codeLabel": "Python · split an RPG member by procedure and add a context line",
+      "codeNote": "It reads members from your git checkout or from exported stream files, and handles fixed format (P-spec B or E in column 24, BEGSR and ENDSR in the opcode columns), free-form code in columns 8-80, and **FREE members. A BEGSR inside a procedure stays in that procedure's chunk.",
+      "compare": {
+        "label": "The same procedure boundary in fixed format and fully free",
+        "left": {
+          "label": "Fixed format",
+          "code": "     P calcDiscount    B\n     D calcDiscount    PI             7P 2\n     D  pAmount                       7P 2 CONST\n     C                   IF        pAmount > 1000\n     C                   RETURN    pAmount * 0.05\n     C                   ENDIF\n     C                   RETURN    0\n     P calcDiscount    E"
+        },
+        "right": {
+          "label": "Fully free",
+          "code": "dcl-proc calcDiscount;\n  dcl-pi *n packed(7:2);\n    pAmount packed(7:2) const;\n  end-pi;\n\n  if pAmount > 1000;\n    return pAmount * 0.05;\n  endif;\n  return 0;\nend-proc;"
+        },
+        "note": "The chunker keys on these markers: a P-spec with B or E in column 24 in fixed format, and dcl-proc and end-proc in fully free. Both versions return 5% of amounts over 1000, and 0 otherwise."
+      },
+      "links": [
+        {
+          "label": "IBM Ideas: request for a vector data type in Db2 for i",
+          "url": "https://ibm-power-systems.ideas.ibm.com/ideas/IBMI-I-4931"
+        }
+      ]
+    },
+    {
+      "id": "guidance-not-enforcement",
+      "heading": "Skills guide; they do not enforce",
+      "summary": "A skill is advice the agent may follow; enforcement lives in the tools, approvals and IBM i authority.",
+      "paragraphs": [
+        "Everything in this unit so far is text the model reads. 'Never run CLRPFM on APPLIB files' in a `SKILL.md` or `AGENTS.md` makes a mistake less likely, and that is worth having, but the model can still misread it, lose it in a long session, or be talked out of it: an explicit chat request overrides `AGENTS.md`. Claude Code's documentation says it plainly: instruction files are context, not enforced configuration.",
+        "Enforcement lives outside the text. The tools decide what can be asked for at all: a triage skill whose only tool is a fixed `JOBLOG_INFO` query cannot clear a file, whatever the model decides. Approvals put a person between a proposed change and its execution: approve before acting, and verify the result after. Harness permission rules help too, but a rule that blocks shell commands running CLRPFM matches the command text the agent usually writes, not every route to the same action, and Claude Code's documentation says its command rules are not a security boundary. An agent with an SQL tool can send `CALL QSYS2.QCMDEXC('CLRPFM FILE(APPLIB/ORDERS)')` and never touch the shell.",
+        "The boundary is the IBM i profile the agent signs on with. CLRPFM needs `*OBJOPR`, `*OBJMGT` or `*OBJALTER`, and `*DLT` on the file. Give AIREAD exactly `*USE` on APPLIB/ORDERS (operational, read and execute), make sure neither it nor any of its group profiles has `*ALLOBJ`, and look for programs it can call that adopt a more powerful owner. Then the clear fails however the request arrives. With `*AUDLVL` in QAUDCTL and `*AUTFAIL` in QAUDLVL, each refusal is also recorded as an AF entry in QAUDJRN. Exit programs, where your shop uses them, add another check at the server.",
+        "Skills can also carry code, which makes them software you install. Anthropic's advice is to install skills only from trusted sources and to audit anything from a less-trusted one, paying attention to bundled scripts and to instructions that connect to external network sources. For an IBM i shop that means reading every script that runs CL or SQL, or uses the network, before you enable the skill. MCP's official Skills extension, which lets servers hand out skills, goes further: hosts must treat skill content as untrusted input, get the user's approval before running a skill's code or granting the tools it asks for, and ask again when any of its files change.",
+        "Two habits follow. Review before you enable: keep skills generated from runbooks switched off until a person has checked them, and let an AI suggest a new skill but never install one. And back every hard rule with something on IBM i: if a rule matters, the profile should make breaking it impossible, not merely discouraged. Agents that act on IBM i, and the guardrails around them, are the subject of Part 2 of this track (coming later)."
+      ],
+      "compare": {
+        "label": "What the skill says, and what actually stops it",
+        "left": {
+          "label": "Guidance: SKILL.md",
+          "code": "## Rules\n- Never run CLRPFM on APPLIB files.\n- Ask before running any command that changes data.\n- Use only the job log query tool; never write SQL."
+        },
+        "right": {
+          "label": "Enforcement: IBM i authority (CL)",
+          "code": "/* Run by the security officer, never by the agent's profile. */\n/* *USE = *OBJOPR, *READ, *EXECUTE: no *DLT, so CLRPFM fails.  */\nGRTOBJAUT  OBJ(APPLIB/ORDERS) OBJTYPE(*FILE) USER(AIREAD) +\n             AUT(*USE) REPLACE(*YES)\n\n/* Check: no *ALLOBJ on AIREAD, or on any group it lists.      */\nDSPUSRPRF  USRPRF(AIREAD)\n\n/* With *AUTFAIL auditing on, refused attempts are AF entries. */\nDSPJRN     JRN(QSYS/QAUDJRN) ENTTYP(AF)"
+        },
+        "note": "The left side makes a mistake less likely. The right side makes it impossible for AIREAD, whether the request comes from the shell, an SQL tool or an MCP server, and QAUDJRN shows you when someone tried."
+      },
+      "diagram": {
+        "type": "layers",
+        "label": "What stands between the agent and APPLIB/ORDERS",
+        "nodes": [
+          "Skill and AGENTS.md: say 'never'; the model may still try",
+          "Tools: a fixed query tool cannot clear a file at all",
+          "Approval: a person approves each change, then checks the result",
+          "Harness rules: block the usual command text, not every route",
+          "IBM i authority: AIREAD holds *USE, so CLRPFM is refused",
+          "Audit: with *AUTFAIL auditing on, the refusal lands in QAUDJRN"
+        ],
+        "caption": "Only the authority layer holds however the command arrives. The layers above it make mistakes rarer; the audit layer shows you when one was tried."
+      },
+      "links": [
+        {
+          "label": "Authority required for file commands (IBM documentation)",
+          "url": "https://www.ibm.com/docs/en/i/7.5.0?topic=commands-file"
+        },
+        {
+          "label": "MCP Skills extension: security requirements",
+          "url": "https://modelcontextprotocol.io/extensions/skills/overview"
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Write an AGENTS.md and one skill description",
+    "steps": [
+      "Pick one of your IBM i repositories, or an imaginary APPLIB repo, and write a 20 to 30 line AGENTS.md: build command, target and test library, library list, compile settings, coding standards and two hard rules.",
+      "Read it as a new agent would. Could it build and test without asking you anything? Add only what is missing, and move any multi-step procedure out.",
+      "Write only the front matter for one skill you wish you had, such as ibmi-joblog-triage: a name, and a description that says what it does and when to use it, in IBM i terms.",
+      "Check the name against the rules on this page: lowercase letters, digits and single hyphens, at most 64 characters, and the same as its folder name.",
+      "Next to each hard rule in your AGENTS.md, write what on IBM i actually enforces it: object authority, a profile setting, an exit program or an approval step."
+    ],
+    "check": "You are done when the AGENTS.md fits on one screen, the skill description names the task and when to use it in IBM i terms, and every hard rule has an enforcement mechanism written next to it. A rule with nothing behind it is only a hope."
+  },
+  "references": [
+    {
+      "label": "Agent Skills specification",
+      "url": "https://agentskills.io/specification",
+      "why": "The SKILL.md format: required and optional fields, limits, folder layout and progressive disclosure."
+    },
+    {
+      "label": "AGENTS.md (Agentic AI Foundation)",
+      "url": "https://agents.md/",
+      "why": "The open 'README for agents': what to put in it, nested files, and why the closest file wins."
+    },
+    {
+      "label": "Equipping agents for the real world with Agent Skills (Anthropic Engineering)",
+      "url": "https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills",
+      "why": "Why skills load in three levels, and the security cautions for skills that bundle code."
+    },
+    {
+      "label": "Effective context engineering for AI agents (Anthropic Engineering)",
+      "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+      "why": "Just-in-time retrieval, compaction, structured notes and subagents."
+    },
+    {
+      "label": "How Claude remembers your project (Claude Code docs)",
+      "url": "https://code.claude.com/docs/en/memory",
+      "why": "CLAUDE.md scopes and size, reading AGENTS.md, and why instruction files are context rather than enforcement."
+    },
+    {
+      "label": "Custom instructions with AGENTS.md (Codex docs)",
+      "url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
+      "why": "How Codex finds and joins AGENTS.md files from the root down, and its default size cap."
+    },
+    {
+      "label": "ibmi-mcp-tool-builder skill (IBM, GitHub)",
+      "url": "https://github.com/IBM/ibmi-mcp-server/tree/main/skills/ibmi-mcp-tool-builder",
+      "why": "A real IBM i skill, with SKILL.md, scripts/, references/ and assets/, to read alongside this unit."
+    },
+    {
+      "label": "Introducing contextual retrieval (Anthropic Engineering)",
+      "url": "https://www.anthropic.com/engineering/contextual-retrieval",
+      "why": "Context lines on chunks plus keyword search, and when a small knowledge base can skip RAG."
+    }
+  ],
+  "goDeeper": [
+    {
+      "label": "Review tool definitions before granting access (learn-ibmi blog)",
+      "url": "/blogs/ibmi-mcp-system-monitoring-vscode/#prepare-a-focused-monitoring-toolset",
+      "why": "Copy and read an IBM i MCP Server tool file before an agent can use it."
+    },
+    {
+      "label": "MCP4i Lesson 6: libraries, objects, files and references",
+      "url": "https://github.com/iNewTech/MCP4i/blob/main/docs/lesson-06-inspection-tools.md",
+      "why": "Why program references are build metadata, not a complete runtime dependency graph."
+    },
+    {
+      "label": "Claude Code permissions",
+      "url": "https://code.claude.com/docs/en/permissions",
+      "why": "How deny, ask and allow rules work, and why command rules are not a security boundary."
+    }
+  ],
+  "hinglish": "Agent ko aapki shop ke baare mein kuch nahi pata hota. Use sikhane ke teen tarike hain: AGENTS.md jaise always-on instructions, SKILL.md wali skills jo zarurat par hi load hoti hain, aur RAG ya SYSCOLUMNS2 jaise just-in-time lookups. AGENTS.md ek chhota map hai: build, libraries, standards aur hard rules. Skill tabhi load hoti hai jab kaam uski description se match kare, isliye description mein clear IBM i keywords likho. RAG ke liye RPG ko procedure ke hisaab se chunk karo aur har chunk par member, procedure aur files ki context line lagao. Yaad rakho, skill sirf guidance hai; asli rok tools, approvals aur IBM i authority se aati hai.",
+  "revision": {
+    "points": [
+      "Three layers: always-on instructions (AGENTS.md, CLAUDE.md), on-demand skills (SKILL.md folders) and retrieved knowledge (RAG, just-in-time SQL lookups).",
+      "Keep AGENTS.md short: build, libraries, standards and hard rules. The closest file wins and your chat request overrides the files.",
+      "Only a skill's name and description load at startup, so the description must say what the skill does and when to use it, in IBM i words.",
+      "Chunk RPG by procedure or subroutine with a context line (member, procedure, files) and search with keywords plus embeddings.",
+      "Skills guide; IBM i object authority, approvals and exit points enforce. Retrieved text is data, not instructions."
+    ],
+    "mistake": "Writing 'never run CLRPFM' in a skill and treating the agent as safe. The authority of the profile it signs on with still decides what can run.",
+    "scenario": "Your agent keeps forgetting that every compile goes into TESTLIB, and a few times a month it also needs a 40-step procedure for converting DDS to SQL DDL. Where does each piece of knowledge go?",
+    "answer": "Put the TESTLIB rule in AGENTS.md, because it must apply in every session, and back it with authority so the profile cannot create objects in APPLIB. Put the DDS-to-DDL procedure in a skill, so only its name and description cost context until a task needs it.",
+    "example": {
+      "label": "Skill front matter: the only part that loads at startup",
+      "code": "---\nname: ibmi-joblog-triage\ndescription: >-\n  Summarizes the serious messages (severity 30 and up) in one IBM i\n  job's log, for example 123456/DEMOUSER/NIGHTLY. Use when a batch\n  job failed or is waiting on a message.\n---"
+    }
+  },
+  "quiz": {
+    "slots": [
+      {
+        "id": "skills-and-knowledge-s1",
+        "sectionId": "three-layers-of-knowledge",
+        "variants": [
+          {
+            "id": "skills-and-knowledge-q1a",
+            "question": "Every build in your repo must target TESTLIB, and a 30-step DDS-to-DDL conversion procedure is needed a few times a month. Where should each one go?",
+            "options": [
+              "Both in AGENTS.md, so the full procedure is always in view",
+              "The TESTLIB rule in AGENTS.md, the procedure in an on-demand skill",
+              "Both in skills, because skills load only when a task needs them",
+              "The TESTLIB rule in a RAG index, the procedure pasted into each chat"
+            ]
+          },
+          {
+            "id": "skills-and-knowledge-q1b",
+            "question": "A team's AGENTS.md has grown to 900 lines, most of it step-by-step runbooks for tasks done once a quarter. What is the best fix?",
+            "options": [
+              "Split it into nested AGENTS.md files, one in each source folder",
+              "Keep it as is, because a longer file means the agent knows more",
+              "Move the runbooks into skills and keep the always-on file short",
+              "Rewrite the runbooks as hard rules so the agent must follow them"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "skills-and-knowledge-s2",
+        "sectionId": "three-layers-of-knowledge",
+        "variants": [
+          {
+            "id": "skills-and-knowledge-q2a",
+            "question": "A colleague says: 'We connected the IBM i MCP Server, so the agent now has our job-log triage skill.' What is the misunderstanding?",
+            "options": [
+              "Nothing: an MCP server and a skill are two names for one thing",
+              "MCP servers can only serve documents, so they cannot read job logs",
+              "Skills only work inside IBM Bob, and MCP servers only work elsewhere",
+              "The server adds tools the agent calls; a skill is written guidance"
+            ]
+          },
+          {
+            "id": "skills-and-knowledge-q2b",
+            "question": "Your operations product generates a skill from your runbooks and offers to switch it on right away. What kind of skill is it, and what should happen first?",
+            "options": [
+              "An in-app knowledge skill, kept off until a person has reviewed it",
+              "An MCP server, because it turns your runbooks into tools for the agent",
+              "A repository skill, so it can be enabled as soon as it is generated",
+              "Plain guidance, so it is safe to switch it on without any review"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "skills-and-knowledge-s3",
+        "sectionId": "agents-md-for-an-ibm-i-repo",
+        "variants": [
+          {
+            "id": "skills-and-knowledge-q3a",
+            "question": "Under the AGENTS.md convention: the root file says 'use embedded SQL for new data access', and the AGENTS.md in the folder holding ORD100R says 'keep native record I/O in this folder'. You ask for a bug fix in ORD100R and say nothing about I/O. Which instruction applies?",
+            "options": [
+              "The root file's, because project-wide rules outrank folder rules",
+              "Whichever of the two files was changed most recently in git",
+              "The folder file's, because the AGENTS.md nearest the code wins",
+              "The root file's, because agents read the root file before others"
+            ]
+          },
+          {
+            "id": "skills-and-knowledge-q3b",
+            "question": "The folder AGENTS.md says 'do not change record format ORDERSR'. In chat you explicitly tell the agent to add a field to ORDERSR for a test in TESTLIB. Under the AGENTS.md convention, what should the agent follow?",
+            "options": [
+              "The file, because written rules always beat requests made in chat",
+              "Your request, since explicit chat instructions override the files",
+              "Neither, until someone edits the AGENTS.md file to allow the change",
+              "The root AGENTS.md, because only the root file may hold hard rules"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "skills-and-knowledge-s4",
+        "sectionId": "skill-md-anatomy",
+        "variants": [
+          {
+            "id": "skills-and-knowledge-q4a",
+            "question": "You have 30 skills installed. A session starts and you have not asked for anything yet. What has the agent loaded from those skills?",
+            "options": [
+              "Every SKILL.md body, so it can pick the right steps quickly",
+              "The references/ files of every skill, but none of the scripts",
+              "Nothing at all until you type the exact name of one skill",
+              "Only each skill's name and its description from the front matter"
+            ]
+          },
+          {
+            "id": "skills-and-knowledge-q4b",
+            "question": "Your ibmi-joblog-triage skill has excellent steps, but the agent never uses it when you ask why NIGHTLY failed. What should you fix first?",
+            "options": [
+              "Its description, since it is all the agent sees before loading it",
+              "Its scripts folder, since its scripts decide when a skill gets chosen",
+              "Its body, since a body under 50 lines is loaded at every startup",
+              "Its license field, since unlicensed skills are skipped at startup"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "skills-and-knowledge-s5",
+        "sectionId": "an-ibm-i-skill-in-practice",
+        "variants": [
+          {
+            "id": "skills-and-knowledge-q5a",
+            "question": "IBM's ibmi-mcp-tool-builder skill says to bind every input with a :param_name marker and never splice values into the SQL text. What is the main reason?",
+            "options": [
+              "Bound values always make Db2 for i return rows faster than literals",
+              "Bound values stay data, so text like ' OR 1=1 cannot alter the SQL",
+              "The YAML file would not parse if a literal value appeared in it",
+              "Markers let the model pick a different table name safely at run time"
+            ]
+          },
+          {
+            "id": "skills-and-knowledge-q5b",
+            "question": "A tool builds its SQL as shown. The model fills job_name with text it read from a message in a job log. What is the right fix?",
+            "code": "statement = (\"SELECT MESSAGE_ID, MESSAGE_TEXT \"\n             \"FROM TABLE(QSYS2.JOBLOG_INFO('\" + job_name + \"')) J\")",
+            "options": [
+              "Strip all quote characters from job_name, then keep building the text",
+              "Tell the model in the prompt to pass only well-formed job names",
+              "Use a fixed statement with JOB_NAME => :job_name and bind the value",
+              "Move the same string building into a stored procedure on IBM i"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "skills-and-knowledge-s6",
+        "sectionId": "context-engineering",
+        "variants": [
+          {
+            "id": "skills-and-knowledge-q6a",
+            "question": "An agent converting ORD100R will need the columns of ORDERS when it reaches the CHAIN. APPLIB has about 60 files. What does context engineering suggest?",
+            "options": [
+              "Let it query QSYS2.SYSCOLUMNS2 for ORDERS at the moment it needs it",
+              "Paste all 60 definitions at the start, so it never has to guess",
+              "Paste nothing and let the model infer the columns from field names",
+              "Put all 60 definitions in a skill body that loads at every startup"
+            ]
+          },
+          {
+            "id": "skills-and-knowledge-q6b",
+            "question": "Halfway through a long session, a colleague adds a column to ORDERS in TESTLIB. Which source gives the agent the new column with no extra effort from you?",
+            "options": [
+              "The DDL you pasted at the start, since it is already in the context",
+              "The compaction summary, since it carries the latest decisions forward",
+              "PROGRESS.md, since the agent rereads its notes at every session start",
+              "A SYSCOLUMNS2 lookup made the next time the agent needs ORDERS"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "skills-and-knowledge-s7",
+        "sectionId": "rag-over-ibm-i-sources",
+        "variants": [
+          {
+            "id": "skills-and-knowledge-q7a",
+            "question": "You are indexing RPG source for RAG. A developer asks which code calculates the discount on an order. Which chunking plan finds the right code most reliably?",
+            "options": [
+              "Fixed 500-token windows across each member, with no extra text",
+              "One chunk per whole member, so procedures stay with their program",
+              "One chunk per procedure, headed by its member, name and files",
+              "One chunk per source line, so every match is as precise as it gets"
+            ]
+          },
+          {
+            "id": "skills-and-knowledge-q7b",
+            "question": "A support analyst searches the index for 'CPF4131 in ORD100R'. Embedding-only search returns chunks about file errors in general. What change helps most?",
+            "options": [
+              "Add keyword (BM25) search beside the embeddings and merge results",
+              "Switch to a larger embedding model so that close meanings score higher",
+              "Remove message IDs from the chunks so they stop confusing search",
+              "Return 200 results instead of 20 and let the model sort them out"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "skills-and-knowledge-s8",
+        "sectionId": "guidance-not-enforcement",
+        "variants": [
+          {
+            "id": "skills-and-knowledge-q8a",
+            "question": "A SKILL.md says 'Never run CLRPFM on APPLIB files.' What actually stops the agent from clearing APPLIB/ORDERS?",
+            "options": [
+              "The sentence in SKILL.md, because skills load before any tool call",
+              "A system prompt line that repeats the rule in capital letters",
+              "The model's training, because it knows that CLRPFM destroys data",
+              "Its IBM i profile lacking the authority that CLRPFM needs on ORDERS"
+            ]
+          },
+          {
+            "id": "skills-and-knowledge-q8b",
+            "question": "You add a harness rule that denies shell commands that run CLRPFM. The agent also has an SQL tool. Why do you still need IBM i authority on APPLIB/ORDERS?",
+            "options": [
+              "Harness rules expire at the end of each session, so they need backup",
+              "The same clear can arrive another way, such as CALL QSYS2.QCMDEXC",
+              "Deny rules are only advice to the model, like a line in SKILL.md",
+              "IBM i ignores harness rules unless they are journaled in QAUDJRN"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

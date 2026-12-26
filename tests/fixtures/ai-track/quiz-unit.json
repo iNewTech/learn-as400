@@ -1,0 +1,42 @@
+{
+  "id": "new-ai-paradigm",
+  "intro": "Fixture unit for the fe-quiz tests. It is not real course content.",
+  "outcomes": ["You can run the quiz tests.", "You can render a question.", "You can check a review list."],
+  "takeaways": ["Fixtures stay in the scratchpad.", "Answers never live in content.", "One question at a time."],
+  "sections": [
+    { "id": "what-changed", "heading": "What changed", "summary": "Fixture summary one.", "paragraphs": ["Fixture paragraph one."], "code": "dcl-s total packed(9:2);", "codeLabel": "Fully free RPG",
+      "flow": ["Read: the source", "Plan: the change", "Check: the compile"] },
+    { "id": "where-ai-touches", "heading": "Where AI touches an IBM i shop", "summary": "Fixture summary two.", "paragraphs": ["Fixture paragraph two."],
+      "diagram": { "type": "layers", "label": "Layers", "nodes": ["Host: the editor", "Model: the reasoning", "Tools: the actions"] } },
+    { "id": "why-rpg-is-hard", "heading": "Why RPG trips up models", "summary": "Fixture summary three.", "paragraphs": ["Fixture paragraph three."],
+      "compare": { "label": "Same logic", "left": { "label": "Fixed format", "code": "C                   EVAL      X = 1" }, "right": { "label": "Fully free", "code": "x = 1;" } } },
+    { "id": "risks", "heading": "Risks to name on day one", "summary": "Fixture summary four.", "paragraphs": ["Fixture paragraph four."],
+      "ibmiLens": { "title": "On IBM i", "text": "Use the DEV partition and the AIREAD profile." } },
+    { "id": "your-job", "heading": "How your job shifts", "summary": "Fixture summary five.", "paragraphs": ["Fixture paragraph five."] }
+  ],
+  "tryIt": { "title": "Try the fixture", "steps": ["Open the quiz.", "Answer every question."], "check": "The review list shows." },
+  "references": [
+    { "label": "IBM i docs", "url": "https://www.ibm.com/docs/en/i", "why": "Fixture reference." },
+    { "label": "Code for IBM i", "url": "https://codefori.github.io/docs/", "why": "Fixture reference." },
+    { "label": "MCP", "url": "https://modelcontextprotocol.io/", "why": "Fixture reference." },
+    { "label": "Mapepire", "url": "https://mapepire-ibmi.github.io/", "why": "Fixture reference." }
+  ],
+  "revision": { "points": ["Point one.", "Point two.", "Point three."], "mistake": "Fixture mistake.", "scenario": "Fixture scenario.", "answer": "Fixture answer." },
+  "quiz": { "slots": [
+    { "id": "new-ai-paradigm-s1", "sectionId": "what-changed", "variants": [
+      { "id": "new-ai-paradigm-q1a", "question": "Fixture question 1a about `dcl-s`?", "code": "dcl-s total packed(9:2);\ntotal = 0;", "options": ["Alpha one", "Bravo one", "Charlie one", "Delta one"] },
+      { "id": "new-ai-paradigm-q1b", "question": "Fixture question 1b?", "options": ["Alpha 1b", "Bravo 1b", "Charlie 1b", "Delta 1b"] } ] },
+    { "id": "new-ai-paradigm-s2", "sectionId": "where-ai-touches", "variants": [
+      { "id": "new-ai-paradigm-q2a", "question": "Fixture question 2a?", "options": ["Alpha two", "Bravo two", "Charlie two", "Delta two"] },
+      { "id": "new-ai-paradigm-q2b", "question": "Fixture question 2b?", "options": ["Alpha 2b", "Bravo 2b", "Charlie 2b", "Delta 2b"] } ] },
+    { "id": "new-ai-paradigm-s3", "sectionId": "why-rpg-is-hard", "variants": [
+      { "id": "new-ai-paradigm-q3a", "question": "Fixture question 3a?", "options": ["Alpha three", "Bravo three", "Charlie three", "Delta three"] },
+      { "id": "new-ai-paradigm-q3b", "question": "Fixture question 3b?", "options": ["Alpha 3b", "Bravo 3b", "Charlie 3b", "Delta 3b"] } ] },
+    { "id": "new-ai-paradigm-s4", "sectionId": "risks", "variants": [
+      { "id": "new-ai-paradigm-q4a", "question": "Fixture question 4a?", "options": ["Alpha four", "Bravo four", "Charlie four", "Delta four"] },
+      { "id": "new-ai-paradigm-q4b", "question": "Fixture question 4b?", "options": ["Alpha 4b", "Bravo 4b", "Charlie 4b", "Delta 4b"] } ] },
+    { "id": "new-ai-paradigm-s5", "sectionId": "your-job", "variants": [
+      { "id": "new-ai-paradigm-q5a", "question": "Fixture question 5a, a long one to check wrapping at 375 pixels: which statement about supercalifragilisticexpialidocious_identifiers_in_QSYS2_services holds?", "options": ["Alpha five with a much longer option text that has to wrap across several lines on a phone screen", "Bravo five", "Charlie five", "Delta five"] },
+      { "id": "new-ai-paradigm-q5b", "question": "Fixture question 5b?", "options": ["Alpha 5b", "Bravo 5b", "Charlie 5b", "Delta 5b"] } ] }
+  ] }
+}

@@ -20,6 +20,7 @@ import {
   Map as MapIcon,
   Search,
   ShieldCheck,
+  Sparkles,
   Terminal,
   Trophy,
   RotateCcw,
@@ -61,6 +62,9 @@ import {
   type PracticeQuestion,
 } from './practice-workshop';
 import { ReferenceHub, type ReferenceData } from './reference-hub';
+import { parseAiHash } from '@/lib/ai-track.mjs';
+import { AiTrackBoundary, AiTrackLoading } from './ai-track-boundary';
+import { AI_TRACK_MODE, AiTrackSidebar } from './ai-track-sidebar';
 import {
   agentOrigin,
   compileResult,
@@ -820,6 +824,34 @@ function LandingPage({
         </div>
       </section>
 
+      <section className="landing-ai" aria-label="New AI track">
+        {/* oxlint-disable-next-line next/no-html-link-for-pages -- The track hub also exists as generated static HTML; a plain click opens it in the client router. */}
+        <a
+          className="landing-ai-card"
+          href="/ai-for-ibm-i/"
+          onClick={(event) => {
+            if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            window.location.hash = 'ai-for-ibm-i';
+          }}
+        >
+          <span className="landing-ai-icon">
+            <Sparkles size={22} aria-hidden="true" />
+          </span>
+          <span className="landing-ai-copy">
+            <span className="landing-card-kicker">NEW · 6 SHORT UNITS · VERIFIABLE BADGES</span>
+            <strong>New: AI for IBM i Developer / Engineer</strong>
+            <small>
+              From the AI shift to prompting, skills, tools and MCP, with RPG, CL
+              and SQL examples. Pass each unit quiz to open the next one.
+            </small>
+          </span>
+          <span className="landing-ai-action">
+            Start the AI track <ArrowRight size={16} aria-hidden="true" />
+          </span>
+        </a>
+      </section>
+
       <section className="landing-stats" aria-label="Guide coverage">
         <div>
           <strong>{questionCount}</strong>
@@ -1006,6 +1038,7 @@ function StudyAppContent({
     requestedRpgAnchor <= referenceData.rpgleGuide.length
       ? `rpgle-${requestedRpgAnchor}`
       : undefined;
+  const aiRoute = parseAiHash(hash);
   const mode =
     hash === '' || hash === 'home'
       ? 'Home'
@@ -1013,6 +1046,8 @@ function StudyAppContent({
         ? 'Question index'
         : hash === 'blogs' || hash.startsWith('blogs/')
           ? 'Blogs'
+          : aiRoute
+            ? AI_TRACK_MODE
           : hash.startsWith('common-issues')
             ? 'Common issues'
             : hash.startsWith('scenarios')
@@ -1204,6 +1239,7 @@ function StudyAppContent({
             labCompleted={Object.keys(labProgress).length}
             guidedCompleted={Object.keys(guidedProgress).length}
           />
+          <AiTrackSidebar mode={mode} activeUnit={aiRoute?.unitId} />
         </SidebarContent>
         <SidebarFooter>
           <div className="progress-label">
@@ -1230,7 +1266,7 @@ function StudyAppContent({
           <span className="edition">2026 EDITION</span>
         </header>
         <main id="main-content" tabIndex={-1}>
-          {mode !== 'Home' && mode !== 'Blogs' && (
+          {mode !== 'Home' && mode !== 'Blogs' && mode !== AI_TRACK_MODE && (
             <div
               className={`page-top ${selectedLabExercise ? 'lab-detail-top' : ''}`}
             >
@@ -1291,7 +1327,7 @@ function StudyAppContent({
               </span>
             </div>
           )}
-          {mode !== 'Home' && mode !== 'Blogs' && !selectedLabExercise && (
+          {mode !== 'Home' && mode !== 'Blogs' && mode !== AI_TRACK_MODE && !selectedLabExercise && (
             <div className="stats">
               <div>
                 <strong>{allQuestions}</strong>
@@ -1334,6 +1370,16 @@ function StudyAppContent({
               selectedId={hash.split('/')[1]}
               sectionId={hash.split('/')[2]}
             />
+          ) : mode === AI_TRACK_MODE ? (
+            <AiTrackBoundary>
+              <Suspense fallback={<AiTrackLoading />}>
+                <AiTrack
+                  unitId={aiRoute?.unitId}
+                  sectionId={aiRoute?.sectionId}
+                  key={aiRoute?.unitId ?? 'hub'}
+                />
+              </Suspense>
+            </AiTrackBoundary>
           ) : mode === 'Question index' ? (
             <>
               <div className="searchbox">
@@ -1690,6 +1736,7 @@ function StudyAppContent({
     </SidebarProvider>
   );
 }
+const AiTrack = lazy(() => import('./ai-track'));
 const StudyContent = lazy(async () => {
   const data = await import('./study-data');
   return {

@@ -1,8 +1,13 @@
 import { readingMinutes, codePresentation } from '../lib/blog-reading.mjs';
 import { revisionHtml, exerciseRevision } from '../lib/revision.mjs';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { lessonQuiz } from '../lib/learning.mjs';
+import { AI_TRACK_ID, aiTrackPath, nextUnit, parseAiUnit, passMark, previousUnit, publishedUnits } from '../lib/ai-track.mjs';
+import { diagramHtml, flowHtml } from '../lib/ai-diagram.mjs';
+import { BADGE_ISSUER, BADGE_NOTE, BADGE_SUBHEADING, badgeEmblemSvg, badgeSpec, formatBadgeDate } from '../lib/ai-badge.mjs';
 
 const root = new URL('../netlify-dist/', import.meta.url);
 const chapters = [
@@ -200,18 +205,22 @@ const blogIndexPage = () => {
   const items = groups.map((topic) => `<section><h2>${esc(topic)}</h2><div class="blog-list">${blogs.filter((blog) => blog.topic === topic).map((blog) => `<article><p class="meta">${esc(blog.publishedAt)} · About ${readingMinutes(blog)} min read</p><h3><a href="${blogPath(blog)}">${esc(blog.title)}</a></h3><p>${esc(blog.excerpt)}</p></article>`).join('')}</div></section>`).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${pageHead('AI on IBM i and RPGLE blogs', 'IBM i development articles on MCP, RPGLE, system monitoring and AI integration, with examples and primary sources.', '/blogs/')}<style>${blogStyle}.quick-revision{margin:24px 0;padding:16px;border:1px solid #c7d7e8;border-left:4px solid #3779bb;border-radius:8px;overflow-wrap:anywhere}.quick-revision summary{cursor:pointer;font-weight:700}.quick-revision pre{overflow:auto;max-width:100%}</style></head><body><main><header><nav><a href="/">learn-ibmi</a> · <a href="/topics/">All topics</a> · <a href="/learn/rpg-development/">RPGLE learning path</a></nav><p class="meta">IBM i FIELD NOTES</p><h1>IBM i development blogs</h1><p>Practical articles organised by topic, with examples and links to the original projects and documentation.</p></header>${items}<footer>Independent learning articles · Verify technical details against current IBM documentation and your target IBM i release. Contact <a href="mailto:gajedertyagi.tyagi@gmail.com">gajedertyagi.tyagi@gmail.com</a>.</footer></main></body></html>`;
 };
-const blogPage = (blog) => {
+const blogPage = (blog, relatedUnit) => {
   const url = `${origin}${blogPath(blog)}`;
   const schema = { '@type': 'BlogPosting', headline: blog.title, datePublished: blog.publishedAt, author: { '@type': 'Organization', name: blog.author }, mainEntityOfPage: url };
   const next = blogs.find((other) => other.id !== blog.id && other.topic === blog.topic);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${pageHead(blog.title, blog.excerpt, blogPath(blog), schema)}<meta property="article:published_time" content="${esc(blog.publishedAt)}"><style>${blogStyle}${blogReadingStyle}.blog-reader .lab-back{display:inline-block;padding:12px 0}.blog-reader .blog-disclaimer{border-top:1px solid #d8e3ef;padding-top:20px}.blog-reader .blog-next .primary{padding:12px 18px;background:#245eaf;color:white;border-radius:7px;text-decoration:none}.blog-reader .quick-revision{margin:24px 0}.blog-reader pre code{background:transparent;color:inherit;padding:0}</style></head><body><main><article class="blog-reader"><nav><a href="/">learn-ibmi</a> · <a href="/topics/">All topics</a> · <a href="/blogs/">All blogs</a></nav><header class="blog-article-head"><span class="meta">${esc(blog.topic)}</span><h1 id="blog-title" tabindex="-1">${esc(blog.title)}</h1><p>${esc(blog.excerpt)}</p><div class="blog-reading-meta"><span>${esc(blog.author)}</span><time datetime="${esc(blog.publishedAt)}">${esc(blog.publishedAt)}</time><span>About ${readingMinutes(blog)} min read</span></div></header><section class="blog-overview" aria-labelledby="blog-overview-title"><h2 id="blog-overview-title">In 30 seconds</h2><ul>${blog.takeaways.map((point) => `<li>${esc(point)}</li>`).join('')}</ul></section><details class="blog-contents"><summary>Jump to a section <span>${blog.sections.length} short sections</span></summary><nav aria-label="Article sections"><ol>${blog.sections.map((section) => `<li><a href="#${section.id}">${esc(section.heading)}</a></li>`).join('')}</ol></nav></details>${blog.sections.map(blogSection).join('')}${revisionHtml(bites[`blogs/${blog.id}`])}<section class="blog-next" aria-label="Continue exploring">${blog.repository ? `<a class="primary" href="${esc(blog.repository)}" rel="noopener noreferrer">Explore the project on GitHub ↗</a>` : ''}${next ? `<a class="blog-next-article" href="${blogPath(next)}"><span>Read next</span><strong>${esc(next.title)} →</strong></a>` : ''}</section><footer class="blog-disclaimer">Independent learning article · Verify commands, release behaviour, security settings, and product support against current IBM documentation and your own IBM i environment before taking action. The author and this site are not responsible for changes, outages or results from applying the examples. Contact <a href="mailto:gajedertyagi.tyagi@gmail.com">gajedertyagi.tyagi@gmail.com</a>.</footer></article></main></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${pageHead(blog.title, blog.excerpt, blogPath(blog), schema)}<meta property="article:published_time" content="${esc(blog.publishedAt)}"><style>${blogStyle}${blogReadingStyle}.blog-reader .lab-back{display:inline-block;padding:12px 0}.blog-reader .blog-disclaimer{border-top:1px solid #d8e3ef;padding-top:20px}.blog-reader .blog-next .primary{padding:12px 18px;background:#245eaf;color:white;border-radius:7px;text-decoration:none}.blog-reader .quick-revision{margin:24px 0}.blog-reader pre code{background:transparent;color:inherit;padding:0}</style></head><body><main><article class="blog-reader"><nav><a href="/">learn-ibmi</a> · <a href="/topics/">All topics</a> · <a href="/blogs/">All blogs</a></nav><header class="blog-article-head"><span class="meta">${esc(blog.topic)}</span><h1 id="blog-title" tabindex="-1">${esc(blog.title)}</h1><p>${esc(blog.excerpt)}</p><div class="blog-reading-meta"><span>${esc(blog.author)}</span><time datetime="${esc(blog.publishedAt)}">${esc(blog.publishedAt)}</time><span>About ${readingMinutes(blog)} min read</span></div></header><section class="blog-overview" aria-labelledby="blog-overview-title"><h2 id="blog-overview-title">In 30 seconds</h2><ul>${blog.takeaways.map((point) => `<li>${esc(point)}</li>`).join('')}</ul></section><details class="blog-contents"><summary>Jump to a section <span>${blog.sections.length} short sections</span></summary><nav aria-label="Article sections"><ol>${blog.sections.map((section) => `<li><a href="#${section.id}">${esc(section.heading)}</a></li>`).join('')}</ol></nav></details>${blog.sections.map(blogSection).join('')}${revisionHtml(bites[`blogs/${blog.id}`])}<section class="blog-next" aria-label="Continue exploring">${blog.repository ? `<a class="primary" href="${esc(blog.repository)}" rel="noopener noreferrer">Explore the project on GitHub ↗</a>` : ''}${next ? `<a class="blog-next-article" href="${blogPath(next)}"><span>Read next</span><strong>${esc(next.title)} →</strong></a>` : ''}${relatedUnit ? `<a class="blog-next-article" href="${aiTrackPath(relatedUnit.id)}"><span>Related unit</span><strong>Unit ${relatedUnit.order}: ${esc(relatedUnit.title)} →</strong></a>` : ''}</section><footer class="blog-disclaimer">Independent learning article · Verify commands, release behaviour, security settings, and product support against current IBM documentation and your own IBM i environment before taking action. The author and this site are not responsible for changes, outages or results from applying the examples. Contact <a href="mailto:gajedertyagi.tyagi@gmail.com">gajedertyagi.tyagi@gmail.com</a>.</footer></article></main></body></html>`;
 };
 
 const referenceTitles = { sql: 'Db2 for i SQL tutorial', rpgle: 'Embedded SQL in RPGLE', files: 'RPG file opcodes: CHAIN, READ, SETLL and READE', compare: 'RPG file operations versus SQL', errors: 'SQL and file error handling', codes: 'SQLCODE and SQLSTATE reference' };
-const topicIndexPage = () => {
+const aiTopicGroup = (track, units) =>
+  units.length
+    ? `<h2>${esc(track.subtitle)}</h2><p><a href="${aiTrackPath()}">${esc(track.title)}</a>: ${units.length} short units with RPG, CL and SQL examples, a quiz per unit and badges you can claim. Unit 1 is open to everyone; each later unit opens when you pass the quiz before it.</p><ul>${units.map((unit) => `<li><a href="${aiTrackPath(unit.id)}">Unit ${unit.order}: ${esc(unit.title)}</a> — ${esc(unit.metaDescription)}</li>`).join('')}</ul>`
+    : '';
+const topicIndexPage = (ai) => {
   const questionChapters = chapters.filter((chapter) => !['common-issues', 'coding-exercises'].includes(chapter.id));
   const groups = [...new Set(questionChapters.map((chapter) => chapter.group))];
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${pageHead('AS400 and IBM i tutorials: RPGLE, Db2 SQL and CL', 'Browse IBM i and AS400 tutorials, RPGLE examples, Db2 SQL, CL commands, troubleshooting guides, coding exercises and AI articles by topic.', '/topics/', { '@type': 'CollectionPage' })}<style>${style}${readerStyle}</style></head><body><main><header><nav><a href="/">learn-ibmi</a> · <a href="/#questions">Interactive question bank</a></nav><p class="meta">IBM i LEARNING LIBRARY</p><h1>AS400 and IBM i tutorials</h1><p>Find a practical guide for the task in front of you: learn RPGLE, read and update files, query Db2 for i, manage batch jobs, or diagnose an error. Each path connects explanations and examples to official IBM documentation and related practice questions.</p><p>New to the platform? Start with <a href="/learn/platform-foundations/">IBM i foundations</a>. These tutorials cover concepts often searched as AS400, AS/400 or iSeries development, with release-specific details identified in the IBM references.</p></header><h2>Learn step by step</h2><div class="topic-list">${lessons.map((lesson) => `<a class="topic-card" href="/learn/${lesson.id}/"><strong>${esc(lesson.seoTitle || lesson.title)}</strong><p>${esc(lesson.summary || lesson.outcomes[0])}</p><small>${esc(lesson.level)} · ${lesson.sections.length} sections</small></a>`).join('')}</div><h2>SQL and RPG file operation reference</h2><ul>${Object.entries(referenceTitles).map(([id, title]) => `<li><a href="/guides/sql-file-ops/${id}/">${esc(title)}</a></li>`).join('')}</ul><h2>Interview questions and explanations</h2>${groups.map((group) => `<section><h3>${esc(group)}</h3><ul>${questionChapters.filter((chapter) => chapter.group === group).map((chapter) => `<li><a href="/${chapter.id}/">${esc(chapter.title)}</a> — ${esc(chapter.summary)}</li>`).join('')}</ul></section>`).join('')}<h2>Practise and troubleshoot</h2><ul><li><a href="/coding-exercises/">RPGLE and CLLE coding exercises</a>: tasks, examples and test cases.</li><li><a href="/common-issues/">Common IBM i issues</a>: symptoms, diagnostic steps and verification.</li></ul><h2><a href="/blogs/">AI on IBM i and development articles</a></h2><ul>${blogs.map((blog) => `<li><a href="${blogPath(blog)}">${esc(blog.title)}</a> — ${esc(blog.excerpt)}</li>`).join('')}</ul><footer>Independent learning guide · Verify examples on your IBM i development system using the linked IBM documentation.</footer></main></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${pageHead('AS400 and IBM i tutorials: RPGLE, Db2 SQL and CL', 'Browse IBM i and AS400 tutorials, RPGLE examples, Db2 SQL, CL commands, troubleshooting guides, coding exercises and AI articles by topic.', '/topics/', { '@type': 'CollectionPage' })}<style>${style}${readerStyle}</style></head><body><main><header><nav><a href="/">learn-ibmi</a> · <a href="/#questions">Interactive question bank</a></nav><p class="meta">IBM i LEARNING LIBRARY</p><h1>AS400 and IBM i tutorials</h1><p>Find a practical guide for the task in front of you: learn RPGLE, read and update files, query Db2 for i, manage batch jobs, or diagnose an error. Each path connects explanations and examples to official IBM documentation and related practice questions.</p><p>New to the platform? Start with <a href="/learn/platform-foundations/">IBM i foundations</a>. These tutorials cover concepts often searched as AS400, AS/400 or iSeries development, with release-specific details identified in the IBM references.</p></header><h2>Learn step by step</h2><div class="topic-list">${lessons.map((lesson) => `<a class="topic-card" href="/learn/${lesson.id}/"><strong>${esc(lesson.seoTitle || lesson.title)}</strong><p>${esc(lesson.summary || lesson.outcomes[0])}</p><small>${esc(lesson.level)} · ${lesson.sections.length} sections</small></a>`).join('')}</div>${aiTopicGroup(ai.manifest.track, ai.units.map((entry) => entry.meta))}<h2>SQL and RPG file operation reference</h2><ul>${Object.entries(referenceTitles).map(([id, title]) => `<li><a href="/guides/sql-file-ops/${id}/">${esc(title)}</a></li>`).join('')}</ul><h2>Interview questions and explanations</h2>${groups.map((group) => `<section><h3>${esc(group)}</h3><ul>${questionChapters.filter((chapter) => chapter.group === group).map((chapter) => `<li><a href="/${chapter.id}/">${esc(chapter.title)}</a> — ${esc(chapter.summary)}</li>`).join('')}</ul></section>`).join('')}<h2>Practise and troubleshoot</h2><ul><li><a href="/coding-exercises/">RPGLE and CLLE coding exercises</a>: tasks, examples and test cases.</li><li><a href="/common-issues/">Common IBM i issues</a>: symptoms, diagnostic steps and verification.</li></ul><h2><a href="/blogs/">AI on IBM i and development articles</a></h2><ul>${blogs.map((blog) => `<li><a href="${blogPath(blog)}">${esc(blog.title)}</a> — ${esc(blog.excerpt)}</li>`).join('')}</ul><footer>Independent learning guide · Verify examples on your IBM i development system using the linked IBM documentation.</footer></main></body></html>`;
 };
 
 // Linked from the app and the LinkedIn sign-in app; kept out of the sitemap and search results.
@@ -247,56 +256,252 @@ const privacyPage = () => {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy | learn-ibmi</title><meta name="description" content="What learn-ibmi stores, where it is kept, which services process it and how to delete it."><meta name="robots" content="noindex,follow"><link rel="canonical" href="${origin}/privacy/"><style>${style}</style></head><body><main><header><nav><a href="/">learn-ibmi</a> · <a href="/topics/">All topics</a></nav><h1>Privacy</h1><p>learn-ibmi is a free IBM i learning site. This page explains what it stores, where, and how to remove it.</p><p class="meta">Last updated <time datetime="${privacyUpdated}">26 December 2026</time></p></header>${body}<footer>Questions or deletion requests: <a href="mailto:gajedertyagi.tyagi@gmail.com">gajedertyagi.tyagi@gmail.com</a>.</footer></main></body></html>`;
 };
 
-const topicDir = join(root.pathname, 'topics');
-mkdirSync(topicDir, { recursive: true });
-writeFileSync(join(topicDir, 'index.html'), topicIndexPage());
+// AI for IBM i Developer / Engineer: a static hub plus one page per published
+// unit. The first unit is always open, so its page carries the whole unit;
+// later units open only in the interactive track, so their pages are teasers.
+// Quiz questions, options and answers are never rendered here.
+const aiManifestFile = new URL('../content/ai-track.json', import.meta.url);
+const defaultAiContentDir = fileURLToPath(new URL('../content/ai-track/', import.meta.url));
+const repoRoot = fileURLToPath(new URL('../', import.meta.url));
+const aiDiagramStyle = readFileSync(new URL('../app/ai-track/ai-diagram.css', import.meta.url), 'utf8');
+const aiHubPath = aiTrackPath();
+const aiBlockedPath = /^\/(?:api|badge|\.netlify)(?:[/?#]|$)/;
+const aiPageStyle = `.ai-page .ai-eyebrow{margin:0;font-size:.88rem;letter-spacing:.01em}.ai-page .primary{display:inline-block;padding:12px 18px;background:#245eaf;color:#fff;border-radius:7px;text-decoration:none;font-weight:600}.ai-page .primary:focus-visible,.ai-page a:focus-visible{outline:3px solid #3779bb;outline-offset:3px}.ai-pill{display:inline-block;margin-left:8px;background:#eaf0fc;color:#345f9e;border-radius:999px;padding:2px 10px;font-size:.78rem;font-weight:600}.ai-badge{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin:20px 0 0;padding:14px 18px;background:#fff;border:1px solid #d8e3ef;border-radius:10px;max-width:600px}.ai-badge svg{flex:none;width:96px;height:auto}.ai-badge figcaption{display:grid;gap:4px;min-width:0;flex:1 1 220px}.ai-badge figcaption span{color:#52677d;font-size:.92rem}.ai-toc{background:#fff;border:1px solid #d8e3ef;border-radius:8px;padding:14px 18px;margin:0 0 12px}.ai-toc ol{margin:8px 0 0;padding-left:22px}.ai-toc li{margin:6px 0}.ai-intro p{max-width:70ch;font-size:17px;line-height:1.75}.ai-cta{margin:28px 0;padding:20px 22px;background:#eef4fb;border:1px solid #c7d7e8;border-radius:10px}.ai-cta h2{margin-top:0}.ai-outline ol,.ai-try ol{padding-left:22px}.ai-outline li{margin:12px 0}.ai-outline li p{margin:4px 0 0;color:#52677d}.ai-refs ul{padding-left:20px}.ai-refs li{margin:10px 0}.ai-refs li span{display:block;color:#52677d;font-size:.94rem}.ai-compare{margin:24px 0;min-width:0}.ai-compare figcaption{color:#193b68;font-weight:600;font-size:15px;margin-bottom:6px}.ai-compare pre{margin:0;font-size:13px;line-height:1.55}.ai-unit-list{display:grid;gap:14px;margin:16px 0;padding:0;list-style:none}.ai-unit-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start;background:#fff;border:1px solid #d8e3ef;border-radius:10px;padding:16px}.ai-unit-card svg{width:72px;height:auto}.ai-unit-card h3{margin:2px 0 6px;font-size:1.15rem}.ai-unit-card p{margin:6px 0}.ai-next-part{margin:32px 0 0;padding:16px 20px;border:1px dashed #c5cdd8;border-radius:10px;color:#52677d}.ai-next-part p{margin:6px 0}.ai-pager{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 20px;border-top:1px solid #d8e3ef;margin-top:28px;padding-top:20px}.ai-pager a{min-height:44px;display:inline-flex;align-items:center}.blog-reader pre code{background:transparent;color:inherit;padding:0}.blog-reader .quick-revision{margin:24px 0}@media(max-width:600px){.ai-unit-card{grid-template-columns:1fr}.ai-badge svg{width:80px}}`;
+const aiStyle = `${blogStyle}${blogReadingStyle}${aiDiagramStyle}${aiPageStyle}`;
 
-for (const [index, chapter] of chapters.entries()) {
-  const dir = join(root.pathname, slug(chapter));
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'index.html'), page(chapter, index));
-}
-for (const [index, lesson] of lessons.entries()) {
-  const dir = join(root.pathname, 'learn', slug(lesson));
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'index.html'), lessonPage(lesson, index));
-}
-for (const section of ['sql', 'rpgle', 'files', 'compare', 'errors', 'codes']) {
-  const dir = join(root.pathname, 'guides', 'sql-file-ops', section);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'index.html'), referencePage(section));
-}
-const blogIndexDir = join(root.pathname, 'blogs');
-mkdirSync(blogIndexDir, { recursive: true });
-writeFileSync(join(blogIndexDir, 'index.html'), blogIndexPage());
-for (const blog of blogs) {
-  const dir = join(blogIndexDir, blog.id);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'index.html'), blogPage(blog));
-}
-const privacyDir = join(root.pathname, 'privacy');
-mkdirSync(privacyDir, { recursive: true });
-writeFileSync(join(privacyDir, 'index.html'), privacyPage());
-const paths = ['', 'topics/', ...chapters.map((chapter) => `${chapter.id}/`), ...lessons.map((lesson) => `learn/${lesson.id}/`), ...['sql', 'rpgle', 'files', 'compare', 'errors', 'codes'].map((section) => `guides/sql-file-ops/${section}/`), 'blogs/', ...blogs.map((blog) => `blogs/${blog.id}/`)];
-if (blogs.some((blog) => !paths.includes(blogPath(blog).slice(1)))) {
-  throw new Error('A blog page is missing from the sitemap.');
-}
-// Keep the initial HTML honest before React loads; counts come from the same content.
-const homeFile = new URL('index.html', root);
-const homeHtml = readFileSync(homeFile, 'utf8');
-const counts = [
-  [chapters.filter((chapter) => !['common-issues', 'coding-exercises'].includes(chapter.id)).reduce((n, chapter) => n + chapter.questions.length, 0), 'explained questions'],
-  [chapterById.get('common-issues').questions.length, 'common issue guides'],
-  [chapterById.get('coding-exercises').questions.length, 'RPGLE + CLLE exercises'],
-  [chapters.reduce((n, chapter) => n + chapter.quiz.length, 0), 'practice MCQs'],
-];
-const countMarkup = `<div class="landing-noscript-grid">${counts.map(([count, label]) => `<div><strong>${count}</strong><span>${label}</span></div>`).join('')}</div><h2>`;
-if (!homeHtml.includes('landing-noscript-grid')) throw new Error('Home HTML is missing its initial content summary.');
-writeFileSync(homeFile, homeHtml.replace(/<div class="landing-noscript-grid">.*?<\/div><h2>/s, countMarkup));
+const shownPath = (file) => (file.startsWith(repoRoot) ? relative(repoRoot, file) : file);
 
-const lessonDates = new Map(lessons.filter((lesson) => lesson.updatedAt).map((lesson) => [`learn/${lesson.id}/`, lesson.updatedAt]));
-writeFileSync(
-  new URL('sitemap.xml', root),
-  `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map((path) => `<url><loc>${origin}/${path}</loc>${lessonDates.has(path) ? `<lastmod>${lessonDates.get(path)}</lastmod>` : ''}</url>`).join('')}</urlset>`,
-);
-writeFileSync(new URL('robots.txt', root), `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
+/** The track manifest plus every published unit's checked content, in unit order. */
+export function loadAiTrack({ manifest = JSON.parse(readFileSync(aiManifestFile, 'utf8')), contentDir = defaultAiContentDir } = {}) {
+  const units = publishedUnits(manifest.units).map((meta) => {
+    const file = join(contentDir, `${meta.id}.json`);
+    if (!existsSync(file)) {
+      throw new Error(`AI track: published unit "${meta.id}" (Unit ${meta.order}) has no content file at ${shownPath(file)}. Add the file, or set the unit's status to "planned" in content/ai-track.json.`);
+    }
+    let raw;
+    try {
+      raw = JSON.parse(readFileSync(file, 'utf8'));
+    } catch (error) {
+      throw new Error(`AI track: ${shownPath(file)} is not valid JSON (${error.message}).`, { cause: error });
+    }
+    return { meta, unit: parseAiUnit(raw, meta) };
+  });
+  return { manifest, units };
+}
+
+// Only https links and site paths become anchors; the API, badge pages and
+// Netlify internals never do, whatever the content says.
+const aiAnchor = (labelHtml, url) => {
+  const href = String(url);
+  if (/^https:\/\/[^\s"'<>]+$/.test(href)) return `<a href="${esc(href)}" rel="noopener noreferrer">${labelHtml}</a>`;
+  if (/^\/(?!\/)[^\s"'<>]*$/.test(href) && !aiBlockedPath.test(href)) return `<a href="${esc(href)}">${labelHtml}</a>`;
+  return labelHtml;
+};
+// Inline markdown used by the unit files: `code`, **bold** and [text](url).
+const aiInline = (value) =>
+  String(value)
+    .split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)\s]+\))/g)
+    .map((part) => {
+      const code = /^`([^`]+)`$/.exec(part);
+      if (code) return `<code>${esc(code[1])}</code>`;
+      const bold = /^\*\*([^*]+)\*\*$/.exec(part);
+      if (bold) return `<strong>${aiInline(bold[1])}</strong>`;
+      const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part);
+      return link ? aiAnchor(esc(link[1]), link[2]) : esc(part);
+    })
+    .join('');
+const aiParagraphs = (value) =>
+  String(value)
+    .split(/\n\s*\n/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => `<p>${aiInline(part)}</p>`)
+    .join('');
+const aiList = (items, tag = 'ul') => `<${tag}>${items.map((item) => `<li>${aiInline(item)}</li>`).join('')}</${tag}>`;
+const aiUnitLabel = (meta) => `Unit ${meta.order}`;
+const aiOgImage = (id) => `${origin}/og/${AI_TRACK_ID}/${id}.png`;
+const aiEmblem = (manifest, id, width) => badgeEmblemSvg(badgeSpec(manifest, id), { state: 'earned', width });
+const aiBadgeFigure = (manifest, id, noteHtml) => {
+  const spec = badgeSpec(manifest, id);
+  return `<figure class="ai-badge">${badgeEmblemSvg(spec, { state: 'earned', width: 96 })}<figcaption><strong>${esc(spec.name)}</strong><span>${esc(spec.subheading)}</span><span>${noteHtml}</span></figcaption></figure>`;
+};
+
+const aiProvider = { '@type': 'Organization', name: BADGE_ISSUER, url: `${origin}/` };
+const aiCourse = (meta) => ({
+  '@type': 'Course',
+  name: meta.title,
+  description: meta.metaDescription,
+  url: `${origin}${aiTrackPath(meta.id)}`,
+  provider: aiProvider,
+  educationalLevel: meta.level,
+  timeRequired: `PT${meta.minutes}M`,
+  inLanguage: 'en',
+  isAccessibleForFree: true,
+});
+const aiBreadcrumbs = (items) => ({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: items.map(([name, item], index) => ({ '@type': 'ListItem', position: index + 1, name, item })),
+});
+const aiHead = ({ title, description, path, image, imageAlt, schema }) => {
+  const url = `${origin}${path}`;
+  return `<title>${esc(title)} | learn-ibmi</title><meta name="description" content="${esc(description)}"><meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="${url}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${url}"><meta property="og:type" content="website"><meta property="og:site_name" content="learn-ibmi"><meta property="og:image" content="${image}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(imageAlt)}"><meta name="twitter:card" content="summary_large_image"><script type="application/ld+json">${jsonLd(schema)}</script>`;
+};
+const aiNav = `<nav><a href="/">learn-ibmi</a> · <a href="/topics/">All topics</a> · <a href="${aiHubPath}">AI for IBM i track</a> · <a href="/#${AI_TRACK_ID}">Interactive track</a></nav>`;
+const aiFooter = `<footer class="blog-disclaimer">Independent learning guide · Not affiliated with IBM. Badges are learning milestones, not certifications. Verify commands, release behavior and security settings against current IBM documentation and your own IBM i environment before taking action. Contact <a href="mailto:gajedertyagi.tyagi@gmail.com">gajedertyagi.tyagi@gmail.com</a>.</footer>`;
+const aiDocument = (head, body) =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}<style>${aiStyle}</style></head><body><main><article class="blog-reader ai-page">${aiNav}${body}${aiFooter}</article></main></body></html>`;
+
+const aiHubPage = (manifest, units) => {
+  const { track } = manifest;
+  const { capstone, nextPart } = track;
+  const hubUrl = `${origin}${aiHubPath}`;
+  const schema = [
+    aiBreadcrumbs([['learn-ibmi', `${origin}/`], [track.subtitle, hubUrl]]),
+    { '@context': 'https://schema.org', '@type': 'CollectionPage', name: track.title, description: track.metaDescription, url: hubUrl, inLanguage: 'en', isPartOf: { '@type': 'WebSite', name: 'learn-ibmi', url: `${origin}/` }, hasPart: units.map(aiCourse) },
+  ];
+  const cards = units
+    .map((meta) => {
+      const gate = previousUnit(manifest.units, meta.id);
+      return `<li class="ai-unit-card">${aiEmblem(manifest, meta.id, 72)}<div><p class="meta">${aiUnitLabel(meta)} · ${esc(meta.level)} · ${meta.minutes} min · ${meta.questionCount} questions</p><h3><a href="${aiTrackPath(meta.id)}">${esc(meta.title)}</a></h3><p>${aiInline(meta.summary)}</p><p class="meta">Badge: <strong>${esc(meta.badge.name)}</strong> · ${gate ? `Opens after ${aiUnitLabel(gate)}` : 'Open to everyone'}</p></div></li>`;
+    })
+    .join('');
+  const steps = [
+    'Read a unit: one page with examples in RPG, CL, SQL and more, and simple diagrams.',
+    'Take its quiz, one question at a time. Score at least 80% to pass, and retry as often as you like.',
+    'Passing a unit opens the next one.',
+    'If you want the badge, claim it with a one-time LinkedIn sign-in. Each badge has a public page that others can check.',
+    `Hold all ${units.length} unit badges on one sign-in and the ${capstone.name} badge is issued automatically.`,
+  ];
+  const body = `<header class="blog-article-head"><p class="meta ai-eyebrow">${esc(track.subtitle)} · Part ${esc(track.part)}</p><h1>${esc(track.title)}</h1><p>${aiInline(track.hubIntro)}</p><p><a class="primary" href="/#${AI_TRACK_ID}">Open the interactive track →</a></p></header><section><h2>The ${units.length} units</h2><ol class="ai-unit-list">${cards}</ol></section><section><h2>Capstone badge: ${esc(capstone.name)}</h2>${aiBadgeFigure(manifest, capstone.id, esc(capstone.summary))}</section><section><h2>How it works</h2><ol>${steps.map((step) => `<li>${esc(step)}</li>`).join('')}</ol><p>${esc(BADGE_NOTE)}</p></section>${nextPart ? `<aside class="ai-next-part" aria-label="${esc(nextPart.title)}"><p><strong>${esc(nextPart.title)} · ${esc(nextPart.label)}</strong></p><p>${esc(nextPart.summary)}</p><p>Topics: ${nextPart.topics.map((topic) => esc(topic)).join(', ')}. Capstone badge: ${esc(nextPart.capstone)}.</p></aside>` : ''}`;
+  return aiDocument(aiHead({ title: track.seoTitle, description: track.metaDescription, path: aiHubPath, image: aiOgImage(capstone.id), imageAlt: `${capstone.name} badge, ${BADGE_SUBHEADING}`, schema }), body);
+};
+
+const aiUnitHead = ({ manifest, meta }) => {
+  const url = `${origin}${aiTrackPath(meta.id)}`;
+  const hubUrl = `${origin}${aiHubPath}`;
+  const course = { '@context': 'https://schema.org', ...aiCourse(meta), dateModified: meta.updatedAt, image: aiOgImage(meta.id), isPartOf: { '@type': 'CollectionPage', name: manifest.track.title, url: hubUrl } };
+  return aiHead({ title: meta.seoTitle, description: meta.metaDescription, path: aiTrackPath(meta.id), image: aiOgImage(meta.id), imageAlt: `${meta.badge.name} badge, ${BADGE_SUBHEADING}`, schema: [aiBreadcrumbs([['learn-ibmi', `${origin}/`], [manifest.track.subtitle, hubUrl], [meta.shortTitle, url]]), course] });
+};
+const aiUnitHeader = ({ manifest, meta, total, gate }) =>
+  `<header class="blog-article-head"><p class="meta ai-eyebrow">${esc(manifest.track.subtitle)} · ${aiUnitLabel(meta)} of ${total} · ${esc(meta.level)} · about ${meta.minutes} min${gate ? `<span class="ai-pill">Opens after ${aiUnitLabel(gate)}</span>` : ''}</p><h1 id="unit-title">${esc(meta.title)}</h1><p>${aiInline(meta.summary)}</p><div class="blog-reading-meta"><span>Last reviewed <time datetime="${esc(meta.updatedAt)}">${esc(formatBadgeDate(meta.updatedAt))}</time></span><span>${meta.questionCount}-question quiz · pass with ${passMark(meta.questionCount)} of ${meta.questionCount}</span></div>${aiBadgeFigure(manifest, meta.id, `Pass this unit's quiz to earn it. ${esc(BADGE_NOTE)}`)}</header>`;
+const aiOutcomes = (unit) => `<section class="outcomes" id="outcomes"><h2>By the end of this unit</h2>${aiList(unit.outcomes)}</section>`;
+const aiCompare = (compare) =>
+  `<figure class="ai-compare"><figcaption>${esc(compare.label)}</figcaption><div class="code-pair">${[compare.left, compare.right].map((side) => `<div><h4>${esc(side.label)}</h4><pre tabindex="0" aria-label="${esc(side.label)}"><code>${esc(side.code)}</code></pre></div>`).join('')}</div>${compare.note ? `<p class="blog-code-note">${aiInline(compare.note)}</p>` : ''}</figure>`;
+const aiSection = (section, index) =>
+  `<section class="blog-section"><span class="blog-section-number">${String(index + 1).padStart(2, '0')}</span><h2 id="${esc(section.id)}">${esc(section.heading)}</h2><p class="blog-section-summary">${aiInline(section.summary)}</p>${section.paragraphs.map((paragraph) => `<p>${aiInline(paragraph)}</p>`).join('')}${section.bullets?.length ? aiList(section.bullets) : ''}${section.callout ? `<aside class="blog-callout"><strong>${esc(section.callout.label)}</strong><p>${aiInline(section.callout.text)}</p></aside>` : ''}${section.code ? blogCode(section) : ''}${section.compare ? aiCompare(section.compare) : ''}${section.flow ? flowHtml(section.flow, section.flowLabel) : ''}${section.diagram ? diagramHtml(section.diagram) : ''}${section.ibmiLens ? `<aside class="blog-callout ai-lens"><strong>IBM i lens: ${esc(section.ibmiLens.title)}</strong><p>${aiInline(section.ibmiLens.text)}</p></aside>` : ''}${section.links?.length ? `<div class="blog-links">${section.links.map((link) => aiAnchor(`${esc(link.label)}${link.url.startsWith('https:') ? ' ↗' : ''}`, link.url)).join('')}</div>` : ''}</section>`;
+const aiToc = (unit) =>
+  `<nav class="ai-toc" aria-label="Unit sections"><strong>In this unit</strong><ol>${unit.sections.map((section) => `<li><a href="#${esc(section.id)}">${esc(section.heading)}</a></li>`).join('')}<li><a href="#try-it">Try it yourself</a></li><li><a href="#unit-quiz">Unit quiz</a></li><li><a href="#references">References</a></li></ol></nav>`;
+const aiReferenceList = (id, heading, items) =>
+  `<section class="ai-refs" id="${id}"><h2>${heading}</h2><ul>${items.map((item) => `<li>${aiAnchor(esc(item.label), item.url)}${item.why ? `<span>${aiInline(item.why)}</span>` : ''}</li>`).join('')}</ul></section>`;
+const aiPager = ({ before, after }) =>
+  `<nav class="ai-pager" aria-label="Units">${before ? `<a href="${aiTrackPath(before.id)}" rel="prev">← ${aiUnitLabel(before)}: ${esc(before.shortTitle)}</a>` : ''}<a href="${aiHubPath}">All units</a>${after ? `<a href="${aiTrackPath(after.id)}" rel="next">${aiUnitLabel(after)}: ${esc(after.shortTitle)} →</a>` : ''}</nav>`;
+
+const aiFullPage = (context) => {
+  const { meta, unit, opens } = context;
+  const quiz = `<section class="ai-cta" id="unit-quiz"><h2>Unit quiz</h2><p>${meta.questionCount} questions, one at a time. Pass with at least ${passMark(meta.questionCount)} of ${meta.questionCount} to earn the <strong>${esc(meta.badge.name)}</strong> badge${opens ? ` and open ${aiUnitLabel(opens)}` : ''}. Retry as often as you like; reading and quizzes need no sign-in.</p><p><a class="primary" href="/#${AI_TRACK_ID}/${meta.id}/unit-quiz">Take the quiz in the interactive track →</a></p></section>`;
+  const tryIt = `<section class="ai-try" id="try-it"><h2>Try it yourself</h2><h3>${esc(unit.tryIt.title)}</h3>${aiList(unit.tryIt.steps, 'ol')}<p><strong>Check:</strong> ${aiInline(unit.tryIt.check)}</p></section>`;
+  const body = `${aiUnitHeader(context)}${aiOutcomes(unit)}${aiToc(unit)}<div class="ai-intro">${aiParagraphs(unit.intro)}</div>${unit.sections.map(aiSection).join('')}<section class="blog-overview" id="takeaways"><h2>Key takeaways</h2>${aiList(unit.takeaways)}</section>${tryIt}${revisionHtml(unit.revision)}${quiz}${aiReferenceList('references', 'References', unit.references)}${unit.goDeeper?.length ? aiReferenceList('go-deeper', 'Go deeper', unit.goDeeper) : ''}${unit.hinglish ? `<details class="blog-hinglish"><summary>Hinglish recap</summary><p>${aiInline(unit.hinglish)}</p></details>` : ''}${aiPager(context)}`;
+  return aiDocument(aiUnitHead(context), body);
+};
+const aiTeaserPage = (context) => {
+  const { meta, unit, gate, published } = context;
+  const gateName = `${aiUnitLabel(gate)}: ${esc(gate.shortTitle)}`;
+  const gateLink = published.some((other) => other.id === gate.id) ? `<a href="${aiTrackPath(gate.id)}">${gateName}</a>` : gateName;
+  const outline = `<section class="ai-outline"><h2>What this unit covers</h2><ol>${unit.sections.map((section) => `<li id="${esc(section.id)}"><strong>${esc(section.heading)}</strong><p>${aiInline(section.summary)}</p></li>`).join('')}</ol></section>`;
+  const unlock = `<section class="ai-cta" id="unit-quiz"><h2>How to open this unit</h2><p>The full unit, its examples and its ${meta.questionCount}-question quiz open in the interactive track once you pass ${gateLink}. Reading and quizzes need no sign-in.</p><p><a class="primary" href="/#${AI_TRACK_ID}/${meta.id}">Unlock it by passing ${aiUnitLabel(gate)} in the interactive track →</a></p></section>`;
+  const body = `${aiUnitHeader(context)}${aiOutcomes(unit)}${outline}${revisionHtml(unit.revision)}${unlock}${aiReferenceList('references', 'References', unit.references)}${aiPager(context)}`;
+  return aiDocument(aiUnitHead(context), body);
+};
+
+/** Every AI track page as { path, html, lastmod }: the hub, then each published unit in order. */
+export function aiTrackPages({ manifest, units }) {
+  const published = units.map((entry) => entry.meta);
+  const pages = [{ path: aiHubPath, html: aiHubPage(manifest, published), lastmod: published.map((meta) => meta.updatedAt).sort().at(-1) }];
+  for (const { meta, unit } of units) {
+    const opens = nextUnit(manifest.units, meta.id);
+    const context = {
+      manifest,
+      meta,
+      unit,
+      published,
+      total: published.length,
+      gate: previousUnit(manifest.units, meta.id),
+      opens: opens?.status === 'published' ? opens : undefined,
+      before: previousUnit(published, meta.id),
+      after: nextUnit(published, meta.id),
+    };
+    pages.push({ path: aiTrackPath(meta.id), html: context.gate ? aiTeaserPage(context) : aiFullPage(context), lastmod: meta.updatedAt });
+  }
+  return pages;
+}
+
+// The MCP field notes point readers at the MCP unit once it is published.
+const aiRelatedUnit = (blog, ai) => (/\bmcp\b/i.test(`${blog.id} ${blog.title}`) ? ai.units.find((entry) => entry.meta.id === 'mcp')?.meta : undefined);
+
+/**
+ * Write every static page, the sitemap and robots.txt into `outDir`, which
+ * must already hold the Vite build of the app shell (its index.html).
+ */
+export function generateSeoPages({ outDir = fileURLToPath(root), aiContentDir = defaultAiContentDir } = {}) {
+  // Check the AI track first, so a missing or invalid unit file stops the build before anything is written.
+  const ai = loadAiTrack({ contentDir: aiContentDir });
+  const aiPages = aiTrackPages(ai);
+  const writePage = (path, html) => {
+    const dir = join(outDir, path);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'index.html'), html);
+  };
+  writePage('topics', topicIndexPage(ai));
+  for (const [index, chapter] of chapters.entries()) writePage(slug(chapter), page(chapter, index));
+  for (const [index, lesson] of lessons.entries()) writePage(join('learn', slug(lesson)), lessonPage(lesson, index));
+  for (const section of ['sql', 'rpgle', 'files', 'compare', 'errors', 'codes']) writePage(join('guides', 'sql-file-ops', section), referencePage(section));
+  writePage('blogs', blogIndexPage());
+  for (const blog of blogs) writePage(join('blogs', blog.id), blogPage(blog, aiRelatedUnit(blog, ai)));
+  writePage('privacy', privacyPage());
+  for (const aiPage of aiPages) writePage(aiPage.path, aiPage.html);
+  const paths = ['', 'topics/', ...chapters.map((chapter) => `${chapter.id}/`), ...lessons.map((lesson) => `learn/${lesson.id}/`), ...['sql', 'rpgle', 'files', 'compare', 'errors', 'codes'].map((section) => `guides/sql-file-ops/${section}/`), 'blogs/', ...blogs.map((blog) => `blogs/${blog.id}/`), ...aiPages.map((aiPage) => aiPage.path.slice(1))];
+  if (blogs.some((blog) => !paths.includes(blogPath(blog).slice(1)))) {
+    throw new Error('A blog page is missing from the sitemap.');
+  }
+  // Keep the initial HTML honest before React loads; counts come from the same content.
+  const homeFile = join(outDir, 'index.html');
+  const homeHtml = readFileSync(homeFile, 'utf8');
+  const counts = [
+    [chapters.filter((chapter) => !['common-issues', 'coding-exercises'].includes(chapter.id)).reduce((n, chapter) => n + chapter.questions.length, 0), 'explained questions'],
+    [chapterById.get('common-issues').questions.length, 'common issue guides'],
+    [chapterById.get('coding-exercises').questions.length, 'RPGLE + CLLE exercises'],
+    [chapters.reduce((n, chapter) => n + chapter.quiz.length, 0), 'practice MCQs'],
+  ];
+  const countMarkup = `<div class="landing-noscript-grid">${counts.map(([count, label]) => `<div><strong>${count}</strong><span>${label}</span></div>`).join('')}</div><h2>`;
+  if (!homeHtml.includes('landing-noscript-grid')) throw new Error('Home HTML is missing its initial content summary.');
+  writeFileSync(homeFile, homeHtml.replace(/<div class="landing-noscript-grid">.*?<\/div><h2>/s, countMarkup));
+
+  const lastmods = new Map([
+    ...lessons.filter((lesson) => lesson.updatedAt).map((lesson) => [`learn/${lesson.id}/`, lesson.updatedAt]),
+    ...aiPages.filter((aiPage) => aiPage.lastmod).map((aiPage) => [aiPage.path.slice(1), aiPage.lastmod]),
+  ]);
+  writeFileSync(
+    join(outDir, 'sitemap.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map((path) => `<url><loc>${origin}/${path}</loc>${lastmods.has(path) ? `<lastmod>${lastmods.get(path)}</lastmod>` : ''}</url>`).join('')}</urlset>`,
+  );
+  writeFileSync(join(outDir, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
+  return { pages: paths.length, aiPages: aiPages.map((aiPage) => aiPage.path) };
+}
+
+const isMain = (() => {
+  try {
+    return realpathSync(process.argv[1] ?? '') === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+})();
+if (isMain) {
+  // --out and --ai-content exist for dry runs into a scratch folder; the build uses the defaults.
+  const { values } = parseArgs({ options: { out: { type: 'string' }, 'ai-content': { type: 'string' } } });
+  const summary = generateSeoPages({
+    ...(values.out ? { outDir: resolve(values.out) } : {}),
+    ...(values['ai-content'] ? { aiContentDir: resolve(values['ai-content']) } : {}),
+  });
+  console.log(`Static pages written: ${summary.pages} sitemap pages, including the AI track hub and ${summary.aiPages.length - 1} unit pages.`);
+}
