@@ -1,0 +1,1044 @@
+/* AI track quiz, badge claim, badge card and account panel (fe-quiz).
+   Everything is scoped under .ai-track and uses the site's navy, blue and
+   neutral palette. Buttons reuse the global .primary / .secondary classes. */
+
+.ai-track .ai-quiz-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Programmatic focus targets (headings after a view change) need no ring. */
+.ai-track :is(.ai-quiz, .ai-claim, .ai-account) [tabindex='-1']:focus {
+  outline: none;
+}
+
+.ai-track :is(.ai-quiz, .ai-claim, .ai-badge-card, .ai-account, .ai-auth-notice, .ai-dialog) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ai-track :is(.ai-quiz, .ai-claim, .ai-account, .ai-auth-notice, .ai-dialog) :is(.primary, .secondary) {
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.ai-track :is(.ai-quiz, .ai-claim, .ai-badge-card, .ai-account, .ai-auth-notice) [aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.ai-track .ai-link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  color: #245eaf;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ai-track .ai-link-button--danger {
+  color: #a3302f;
+}
+
+/* ------------------------------------------------------------------ quiz */
+
+.ai-track .ai-quiz {
+  margin: 8px 0;
+  color: #172439;
+}
+
+.ai-track .ai-quiz-head {
+  margin: 0 0 14px;
+}
+
+.ai-track .ai-quiz-title {
+  margin: 0;
+  color: #193b68;
+  font-size: clamp(22px, 2.3vw, 28px);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  scroll-margin-top: 96px;
+}
+
+.ai-track .ai-quiz-meta {
+  margin: 6px 0 0;
+  color: #52677d;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ai-track .ai-quiz-card {
+  background: #fff;
+  border: 1px solid #d8e3ef;
+  border-top: 3px solid #2464bd;
+  border-radius: 10px;
+  padding: 24px;
+}
+
+.ai-track .ai-quiz-card > p {
+  max-width: 68ch;
+  margin: 0 0 14px;
+  font-size: 16px;
+  line-height: 1.65;
+  color: #384e68;
+}
+
+.ai-track .ai-quiz-note {
+  max-width: 68ch;
+  margin: 10px 0 0;
+  color: #52677d;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.ai-track .ai-quiz-note--off {
+  padding: 12px 14px;
+  border-left: 3px solid #8aa4c4;
+  border-radius: 0 6px 6px 0;
+  background: #f2f7fc;
+  color: #384e68;
+}
+
+.ai-track .ai-quiz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.ai-track .ai-quiz-problem {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #e6b3b0;
+  border-radius: 8px;
+  background: #fff5f4;
+  color: #7a2e2a;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.ai-track .ai-quiz-problem p {
+  margin: 0;
+}
+
+.ai-track .ai-quiz-problem :is(.primary, .secondary) {
+  margin-top: 10px;
+}
+
+.ai-track .ai-quiz-problem a:not(.primary, .secondary) {
+  color: #7a2e2a;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* One question at a time. */
+.ai-track .ai-quiz-question {
+  animation: ai-quiz-in 0.18s ease-out;
+}
+
+@keyframes ai-quiz-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ai-track .ai-quiz-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 18px;
+}
+
+.ai-track .ai-quiz-step {
+  flex: none;
+  color: #52677d;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ai-track .ai-quiz-bar {
+  flex: 1;
+  min-width: 40px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e3eaf3;
+}
+
+.ai-track .ai-quiz-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #1c5fbf;
+  transition: width 0.25s ease;
+}
+
+/* A fieldset defaults to min-width: min-content, which lets long code push the page sideways. */
+.ai-track .ai-quiz-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ai-track .ai-quiz-legend {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 0 16px;
+  padding: 0;
+  white-space: normal;
+}
+
+.ai-track .ai-quiz-prompt {
+  margin: 0;
+  color: #193b68;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.45;
+  scroll-margin-top: 96px;
+}
+
+.ai-track :is(.ai-quiz-prompt, .ai-quiz-option-text, .ai-quiz-review-question, .ai-quiz-review-why, .ai-quiz-review-answers dd) code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #edf2f8;
+  color: #1f4f86;
+  font-size: 0.9em;
+}
+
+.ai-track .ai-quiz-code {
+  margin: 0 0 16px;
+  min-width: 0;
+}
+
+.ai-track .ai-quiz-code pre {
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-radius: 7px;
+  background: #12243d;
+  color: #eaf3ff;
+  font: 14px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.ai-track .ai-quiz-code pre code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.ai-track .ai-quiz-code pre:focus-visible {
+  outline: 3px solid #5f9be9;
+  outline-offset: 3px;
+}
+
+.ai-track .ai-quiz-options {
+  display: grid;
+  gap: 10px;
+}
+
+.ai-track .ai-quiz-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid #cbd7e6;
+  border-radius: 8px;
+  background: #fff;
+  color: #22324a;
+  font-size: 16px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.ai-track .ai-quiz-option:hover {
+  border-color: #8fb0dc;
+  background: #f7faff;
+}
+
+.ai-track .ai-quiz-option input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: #1c5fbf;
+  cursor: pointer;
+}
+
+.ai-track .ai-quiz-option-text {
+  min-width: 0;
+}
+
+.ai-track .ai-quiz-option:has(input:checked) {
+  border-color: #1c5fbf;
+  background: #edf4ff;
+  box-shadow: inset 0 0 0 1px #1c5fbf;
+}
+
+.ai-track .ai-quiz-option:has(input:focus-visible) {
+  outline: 3px solid #5f9be9;
+  outline-offset: 2px;
+}
+
+/* Where :has() works the ring is drawn round the whole option instead of the dot. */
+@supports selector(:has(*)) {
+  .ai-track .ai-quiz-option input:focus-visible {
+    outline: none;
+  }
+}
+
+.ai-track .ai-quiz-fieldset:disabled .ai-quiz-option {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.ai-track .ai-quiz-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.ai-track .ai-quiz-nav button {
+  min-width: 112px;
+}
+
+/* Results. */
+.ai-track .ai-quiz-result {
+  animation: ai-quiz-in 0.18s ease-out;
+}
+
+.ai-track .ai-quiz-result--pass {
+  border-top-color: #3c9363;
+}
+
+.ai-track .ai-quiz-result--fail {
+  border-top-color: #c98a2b;
+}
+
+.ai-track .ai-quiz-card--passed {
+  border-top-color: #3c9363;
+}
+
+.ai-track .ai-quiz-result-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: #193b68;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.35;
+  scroll-margin-top: 96px;
+}
+
+.ai-track :is(.ai-quiz-result--pass, .ai-quiz-card--passed) .ai-quiz-result-title svg {
+  flex: none;
+  color: #236446;
+}
+
+.ai-track .ai-quiz-sections-intro {
+  margin: 16px 0 4px;
+  font-weight: 600;
+}
+
+.ai-track .ai-quiz-sections {
+  margin: 0 0 6px;
+  padding-left: 22px;
+  list-style: disc;
+}
+
+.ai-track .ai-quiz-sections li {
+  margin: 2px 0;
+}
+
+.ai-track .ai-quiz-sections a,
+.ai-track .ai-quiz-next a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  color: #245eaf;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ai-track .ai-quiz-next {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #eef8f2;
+  color: #1e4d36;
+}
+
+.ai-track .ai-quiz-review-title {
+  margin: 22px 0 10px;
+  color: #193b68;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.ai-track .ai-quiz-review {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-track .ai-quiz-review-item {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid #d8e3ef;
+  border-left: 4px solid #3c9363;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.ai-track .ai-quiz-review-item.is-wrong {
+  border-left-color: #c0524a;
+}
+
+.ai-track .ai-quiz-review-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ai-track .is-correct .ai-quiz-review-mark {
+  color: #236446;
+}
+
+.ai-track .is-wrong .ai-quiz-review-mark {
+  color: #93463a;
+}
+
+.ai-track .ai-quiz-review-question {
+  margin: 0 0 10px;
+  color: #172439;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.ai-track .ai-quiz-review-number {
+  color: #52677d;
+}
+
+.ai-track .ai-quiz-review-answers {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.ai-track .ai-quiz-review-answers dt {
+  color: #52677d;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ai-track .ai-quiz-review-answers dd {
+  margin: 2px 0 0;
+  line-height: 1.55;
+}
+
+.ai-track .ai-quiz-review-why {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px dashed #d8e3ef;
+  color: #384e68;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* ----------------------------------------------------------------- claim */
+
+.ai-track .ai-claim {
+  margin: 22px 0 4px;
+  padding: 18px;
+  border: 1px solid #d3e0ef;
+  border-radius: 10px;
+  background: #f6f9fd;
+}
+
+.ai-track .ai-claim-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ai-track .ai-claim-head > div {
+  min-width: 0;
+}
+
+.ai-track .ai-claim h4 {
+  margin: 0;
+  color: #193b68;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  scroll-margin-top: 96px;
+}
+
+.ai-track .ai-claim-name {
+  margin: 2px 0 0;
+  color: #52677d;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ai-track .ai-claim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ai-track .ai-claim-text {
+  max-width: 68ch;
+  margin: 10px 0 0;
+  color: #52677d;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.ai-track .ai-claim-capstone {
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fdf3e2;
+  color: #5c3a08;
+  line-height: 1.6;
+}
+
+.ai-track :is(.ai-claim-error, .ai-claim-problem) {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #e6b3b0;
+  border-radius: 8px;
+  background: #fff5f4;
+  color: #7a2e2a;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.ai-track .ai-claim-problem p {
+  margin: 0 0 8px;
+}
+
+/* ------------------------------------------------------------ badge card */
+
+.ai-track .ai-badge-card {
+  margin-top: 14px;
+  padding: 18px;
+  border: 1px solid #c9d8ea;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.ai-track .ai-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e8f5ef;
+  color: #1f5c40;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ai-track .ai-badge-card-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.ai-track .ai-badge-card-main .ai-badge-emblem {
+  max-width: 100%;
+  height: auto;
+}
+
+.ai-track .ai-badge-card-facts {
+  min-width: 0;
+}
+
+.ai-track .ai-badge-card-name {
+  margin: 0;
+  color: #101e32;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.ai-track .ai-badge-card-sub {
+  margin: 2px 0 12px;
+  color: #52677d;
+  font-size: 14px;
+}
+
+.ai-track .ai-badge-card dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.ai-track .ai-badge-card dl > div {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 8px;
+}
+
+.ai-track .ai-badge-card dt {
+  color: #52677d;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-track .ai-badge-card dd {
+  margin: 0;
+  color: #172439;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.ai-track .ai-badge-card dd code {
+  font: 13px ui-monospace, SFMono-Regular, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.ai-track .ai-badge-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.ai-track .ai-badge-card-actions > :is(a, button) {
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.ai-track .ai-badge-card-copy {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.ai-track .ai-badge-card-copy textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #b2bfd1;
+  border-radius: 6px;
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  resize: vertical;
+}
+
+.ai-track .ai-badge-card-copy textarea:focus-visible {
+  outline: 3px solid #5f9be9;
+  outline-offset: 2px;
+}
+
+.ai-track .ai-badge-card-note {
+  margin: 10px 0 0;
+  color: #7a2e2a;
+  font-size: 14px;
+}
+
+.ai-track .ai-badge-card-foot {
+  margin: 14px 0 0;
+  color: #52677d;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.ai-track .ai-badge-compact {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.ai-track .ai-badge-compact-body {
+  min-width: 0;
+}
+
+.ai-track .ai-badge-compact-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #1f5c40;
+  font-weight: 700;
+}
+
+.ai-track .ai-badge-compact-date {
+  margin: 2px 0 0;
+  color: #52677d;
+  font-size: 14px;
+}
+
+.ai-track .ai-badge-compact a,
+.ai-track .ai-account-badges a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  color: #245eaf;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* --------------------------------------------------------------- account */
+
+.ai-track .ai-account {
+  margin: 32px 0;
+  padding: 22px;
+  border: 1px solid #d8e3ef;
+  border-radius: 12px;
+  background: #fff;
+  color: #172439;
+}
+
+.ai-track .ai-account h2 {
+  margin: 0 0 10px;
+  color: #193b68;
+  font-size: 21px;
+  font-weight: 700;
+  scroll-margin-top: 96px;
+}
+
+.ai-track .ai-account > p {
+  max-width: 68ch;
+  margin: 0 0 12px;
+  line-height: 1.65;
+  color: #384e68;
+}
+
+.ai-track .ai-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.ai-track .ai-account-note {
+  color: #52677d;
+  font-size: 14px;
+}
+
+.ai-track :is(.ai-account-notice, .ai-account-problem) {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  line-height: 1.6;
+}
+
+.ai-track .ai-account-notice p,
+.ai-track .ai-account-problem p {
+  margin: 0;
+}
+
+.ai-track .ai-account-notice :is(.primary, .secondary),
+.ai-track .ai-account-problem :is(.primary, .secondary) {
+  margin-top: 8px;
+}
+
+.ai-track .ai-account-notice--ok {
+  border: 1px solid #a7d7bd;
+  background: #eef8f2;
+  color: #1e4d36;
+}
+
+.ai-track :is(.ai-account-notice--error, .ai-account-problem) {
+  border: 1px solid #e6b3b0;
+  background: #fff5f4;
+  color: #7a2e2a;
+}
+
+.ai-track .ai-account-badges h3 {
+  margin: 18px 0 6px;
+  color: #193b68;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ai-track .ai-account-badges ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-track .ai-account-badges li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid #e6edf5;
+}
+
+.ai-track .ai-account-badge-name {
+  font-weight: 600;
+}
+
+.ai-track .ai-account-badge-date {
+  color: #52677d;
+  font-size: 14px;
+}
+
+.ai-track .ai-account-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid #e6edf5;
+}
+
+/* ---------------------------------------------------------------- dialog */
+
+/* margin: auto restores the native centering that Tailwind's preflight (margin: 0) removes. */
+.ai-track .ai-dialog {
+  width: min(92vw, 32rem);
+  max-width: 32rem;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  overflow-y: auto;
+  padding: 22px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  color: #172439;
+  box-shadow: 0 24px 60px rgb(16 30 50 / 0.3);
+}
+
+.ai-track .ai-dialog::backdrop {
+  background: rgb(16 30 50 / 0.55);
+}
+
+.ai-track .ai-dialog h3 {
+  margin: 0 0 10px;
+  color: #193b68;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.ai-track .ai-dialog p {
+  margin: 0 0 10px;
+  line-height: 1.6;
+  color: #384e68;
+}
+
+.ai-track .ai-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.ai-track .ai-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 11px 17px;
+  border-radius: 5px;
+  background: #a3302f;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.ai-track .ai-danger:hover:not([aria-disabled='true']) {
+  background: #862524;
+}
+
+/* ----------------------------------------------------- auth return notice */
+
+.ai-track .ai-auth-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border: 1px solid #b9d0ee;
+  border-radius: 10px;
+  background: #edf4ff;
+  color: #17345f;
+}
+
+.ai-track .ai-auth-notice--success {
+  border-color: #a7d7bd;
+  background: #eef8f2;
+  color: #1e4d36;
+}
+
+.ai-track .ai-auth-notice--error {
+  border-color: #e6b3b0;
+  background: #fff5f4;
+  color: #7a2e2a;
+}
+
+.ai-track .ai-auth-notice-text {
+  display: block;
+  flex: 1 1 18rem;
+  min-width: 0;
+  line-height: 1.6;
+}
+
+.ai-track .ai-auth-notice a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ai-track .ai-auth-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ai-track .ai-auth-dismiss {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+}
+
+.ai-track .ai-auth-dismiss:hover {
+  background: rgb(16 30 50 / 0.06);
+}
+
+/* ---------------------------------------------------------------- small */
+
+@media (max-width: 600px) {
+  .ai-track :is(.ai-quiz-card, .ai-account) {
+    padding: 18px 16px;
+  }
+
+  .ai-track .ai-quiz-prompt {
+    font-size: 18px;
+  }
+
+  .ai-track .ai-quiz-result-title {
+    font-size: 20px;
+  }
+
+  .ai-track .ai-quiz-option {
+    padding: 12px;
+    font-size: 15px;
+  }
+
+  .ai-track .ai-quiz-nav button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .ai-track .ai-claim {
+    padding: 14px;
+  }
+
+  .ai-track .ai-badge-card {
+    padding: 14px;
+  }
+
+  .ai-track .ai-badge-card-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .ai-track .ai-badge-card-main .ai-badge-emblem {
+    width: 88px;
+  }
+
+  .ai-track .ai-badge-card dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .ai-track :is(.ai-badge-card-actions, .ai-quiz-actions, .ai-claim-actions, .ai-account-actions) > :is(a, button) {
+    flex: 1 1 100%;
+  }
+
+  .ai-track .ai-dialog {
+    padding: 18px;
+  }
+
+  .ai-track .ai-dialog-actions > button {
+    flex: 1 1 100%;
+  }
+}
+
+/* --------------------------------------------------------------- motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-track :is(.ai-quiz-question, .ai-quiz-result) {
+    animation: none;
+  }
+
+  .ai-track .ai-quiz-bar > span {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .ai-track .ai-quiz-bar {
+    border: 1px solid CanvasText;
+  }
+
+  .ai-track .ai-quiz-bar > span {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .ai-track .ai-quiz-option:has(input:checked) {
+    outline: 2px solid Highlight;
+  }
+}

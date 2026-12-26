@@ -1,0 +1,548 @@
+{
+  "id": "generative-ai",
+  "intro": "[Unit 1](/ai-for-ibm-i/new-ai-paradigm/) showed where AI touches an IBM i shop. This unit opens the box. A large language model is a program that continues text one token at a time, using patterns it learned in training. That one idea explains most of what you will see: why it writes fluent RPG, why it sometimes invents a `QSYS2` service, why a bigger prompt can give a worse answer, and why you check its work on the system instead of trusting its tone.\n\nYou will size a prompt in tokens, choose a temperature, catch invented BIFs and services, see how RAG grounds answers in your shop's own documents, decide where a model may run for each kind of data, and finish by calling a model yourself from SQL and from RPG.",
+  "outcomes": [
+    "You can explain tokens, context windows and temperature using an RPG member as the example.",
+    "You can check an AI-named QSYS2 service, BIF or CL keyword against the real system.",
+    "You can describe how RAG grounds answers in your shop's own documents, and why exact names need keyword search.",
+    "You can choose where a model may run for a given kind of IBM i data.",
+    "You can call an OpenAI-compatible model from SQL and RPG without putting a key in source."
+  ],
+  "takeaways": [
+    "A model predicts the next token from patterns; a fluent answer is not a lookup in your system.",
+    "Send the procedure, its copybooks and the file definitions, not the whole library, and use a low temperature for code, then test anyway.",
+    "Invented BIFs, QSYS2 services and CL keywords are common: check them on the system and ground answers with RAG.",
+    "Decide where a model runs by data sensitivity first, and send metadata, not rows: read-only is not harmless.",
+    "When IBM i calls a model, keep keys out of source and prompts, and treat the reply as data your program decides about."
+  ],
+  "sections": [
+    {
+      "id": "how-a-model-writes",
+      "heading": "How a model writes: tokens and next-token prediction",
+      "summary": "A model predicts the next token from patterns and context; fluent text is not a lookup.",
+      "paragraphs": [
+        "A large language model (LLM) is a program that continues text. During training it learned statistical patterns from a huge amount of text, which is why it can write RPG, CL and SQL at all. During inference, when you send a prompt, it applies those patterns to write a reply. Neither step looks anything up on your partition. The model has never seen your `APPLIB` library, your `ORDERS` file or your release level unless you put them in the prompt, and answering a prompt does not change the model itself: what it knows about your shop lasts only as long as that text is in its context.",
+        "Models do not read characters or source lines. A tokenizer first splits your text into tokens: whole words, pieces of words, punctuation and spaces. An opcode like `CHAIN`, a BIF like `%SUBST` or a name like `QSYS2.SERVICES_INFO` may become several tokens, and even the blanks that line up fixed-format columns are text the tokenizer must encode. How many tokens a page becomes depends on the tokenizer, the language and the kind of text, so do not trust a rule of thumb. Count with your provider's tool: the Claude API has a token counting endpoint, for example, and a llama.cpp server has a `/tokenize` endpoint.",
+        "Writing is a loop. The model scores every token in its vocabulary as a possible next token, one token is picked, it is appended to the text, and the loop runs again on the longer text. It stops when the model produces an end token or the reply reaches the length limit you set, often called `max_tokens`. That is why a reply can stop in the middle of a statement when the limit is too low, and why the same prompt can come back worded differently: with most settings the pick involves some randomness.",
+        "The model writes what is likely, not what is checked. A real `QSYS2` service and an invented one that follows the same naming pattern can look equally likely to the loop, and the confident tone is the same either way. So treat every answer as a proposal. The model proposes; your compiler, your catalog queries and your tests decide what is true on your system.",
+        "Size the work before you paste it. Suppose your tokenizer averages ten tokens a line: a 3,000-line member is then about 30,000 tokens before you add one `/COPY` member or file definition, and the reply is written into the same window. Count a real member with your provider's tool before you plan around a number. The next section explains why sending less usually gets you a better answer."
+      ],
+      "flow": [
+        "Your prompt: instructions plus the source you pasted",
+        "Tokenizer: splits the text into tokens",
+        "Model: scores every possible next token",
+        "Pick: one token is chosen, shaped by temperature",
+        "Append: the token joins the text and the loop repeats",
+        "Stop: at an end token or the max_tokens limit"
+      ],
+      "flowLabel": "How a reply is written, one token at a time"
+    },
+    {
+      "id": "context-window",
+      "heading": "Context windows: send the right slice, not the library",
+      "summary": "Bigger windows still lose accuracy, so send the procedure, its copybooks and file definitions.",
+      "paragraphs": [
+        "The context window is all the text a model can refer to while it writes a reply: the system instructions, every message in the conversation, the source you pasted, tool definitions and tool results, its own earlier replies, and the reply it is writing now. It is measured in tokens. In a long chat each turn is carried forward, so the window keeps filling even when you paste nothing new. Start a fresh conversation for a new task: old turns about a different program still count against the window and can pull the model toward the wrong member.",
+        "Windows are large now, and some current models accept up to about a million tokens. More is still not better. As the token count grows, accuracy and recall drop, an effect known as context rot. Paste a whole library and the procedure you care about is buried among thousands of unrelated lines; the model may even borrow logic from a similar-looking routine in another member.",
+        "The same budget applies to agents. Every tool result an agent receives, such as a job log or the rows of a query, lands in the window too, which is why [Unit 5](/ai-for-ibm-i/tools/) designs tools that return short, bounded results instead of everything they could find.",
+        "For an RPG fix, send the slice the change touches: the procedure or subroutine itself, the `/COPY` members it uses for prototypes and data structures, the definitions of the files it reads or writes, and the exact compile message or failing test. Leave out unrelated procedures, other members and, above all, data. If the model needs to know what an order looks like, it needs the record layout, not a sample of real orders.",
+        "Take definitions from the catalog instead of retyping them or pasting rows. `QSYS2.GENERATE_SQL` produces the SQL DDL for a table, and for a DDS physical file too, while `QSYS2.SYSCOLUMNS2` lists each column's name, type, length and text. Both return metadata only, so what you paste carries no customer rows. [Unit 3](/ai-for-ibm-i/prompting/) shows how to wrap this slice in a prompt, and [Unit 4](/ai-for-ibm-i/skills-and-knowledge/) shows how an agent can fetch it only when it needs it."
+      ],
+      "code": "-- 1. DDL for the file. TABLE also covers a DDS physical file.\n--    Names are case sensitive. With the default output file the\n--    DDL goes to QTEMP/Q_GENSQL and also comes back as a result set.\nCALL QSYS2.GENERATE_SQL('ORDERS', 'APPLIB', 'TABLE');\n\n-- 2. Column names, types, lengths and text, in record order.\nSELECT COLUMN_NAME, SYSTEM_COLUMN_NAME, DATA_TYPE, LENGTH,\n       NUMERIC_SCALE, IS_NULLABLE, COLUMN_TEXT\n  FROM QSYS2.SYSCOLUMNS2\n WHERE TABLE_SCHEMA = 'APPLIB'\n   AND TABLE_NAME = 'ORDERS'\n ORDER BY ORDINAL_POSITION;",
+      "codeLabel": "SQL · Get the file definition to paste, not the data",
+      "codeNote": "Both statements return definitions only; no rows from ORDERS leave the system. GENERATE_SQL treats object and library names as case sensitive, so pass them in capitals."
+    },
+    {
+      "id": "temperature-and-determinism",
+      "heading": "Temperature: low for code, higher for ideas",
+      "summary": "Use low temperature for conversions and SQL; the same prompt can still vary, so test.",
+      "paragraphs": [
+        "At each step of the loop the model has a ranked list of candidate tokens. Temperature reshapes the odds before one is picked. A low temperature makes the most likely tokens even more likely, so output is focused and consistent. A high temperature gives less likely tokens a better chance, so output varies more: sometimes inventive, sometimes simply wrong.",
+        "For work with one right answer, such as a fixed-to-free conversion, SQL, DDL or CL, use a low setting, around 0 to 0.2. You want each opcode mapped the same way every time and the column names copied exactly, not creative synonyms. At a high setting, a conversion might rename a work field on one run and keep it on the next, which turns a code review into a hunt through diffs. Save higher settings for work where variety helps, such as suggesting names for a new service program or drafting help text for a display file.",
+        "Low temperature reduces variation; it does not remove it. Do not expect identical replies to identical requests: OpenAI, for example, calls deterministic sampling with its seed option a best effort and says determinism is not guaranteed. A new model version can change answers outright, and some hosted reasoning models fix temperature at one value or do not accept the setting at all. Treat temperature as a preference, not a control. What keeps behavior stable lives outside the model: compile the result, run it against known data in `TESTLIB`, and compare its output with the old program's output for the same input. Keep the settings with the prompt in version control, next to the source, so everyone on the team sends the same request.",
+        "Many model servers accept the same request shape, often called OpenAI-compatible: a model name, sampling settings and a list of messages with roles. The system message sets the job and the rules; the user message carries the task and the source, wrapped in tags so the model can tell source from instructions. `max_tokens` caps the reply, so a runaway answer cannot burn time or money. The API key is not in the body at all: it travels in a request header that your program fills in at run time from a secured store, and it never appears in a prompt, a source member or a log."
+      ],
+      "callout": {
+        "label": "Set it on every request",
+        "text": "Server defaults are general-purpose, not tuned for code. llama.cpp's server, for example, documents a default temperature of 0.8 for its completion endpoint, so send the temperature you want with every request."
+      },
+      "code": "{\n  \"model\": \"your-model-name\",\n  \"temperature\": 0.1,\n  \"max_tokens\": 2000,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a senior ILE RPG developer. Convert fixed-format RPG to fully free RPG and preserve behavior exactly, including indicators, *INLR and truncation. If something is unclear, say so instead of guessing.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Convert the procedure below. Return the converted source, then list anything you could not convert with certainty.\\n<source member=\\\"ORD100R\\\">\\n...paste the procedure here...\\n</source>\"\n    }\n  ]\n}",
+      "codeLabel": "JSON · An OpenAI-compatible request for a conversion task",
+      "codeNote": "your-model-name is a placeholder. llama.cpp's server and many hosted APIs accept temperature and max_tokens in this body, but field names and allowed ranges vary, so check your provider's API reference. The key goes in a request header filled at run time, never in this body or in source."
+    },
+    {
+      "id": "hallucination-on-ibm-i",
+      "heading": "Hallucination on IBM i: invented BIFs, services and keywords",
+      "summary": "Models invent plausible BIFs, QSYS2 services and CL keywords, so check each one on the system.",
+      "paragraphs": [
+        "A hallucination is an answer that is fluent, plausible and false. On IBM i it rarely looks wrong at first glance: a BIF that exists only on a later release or Technology Refresh than yours, a real `QSYS2` service called with parameters it does not have, a near miss such as `JOB_LOG_INFO` for the real `JOBLOG_INFO`, or a CL keyword the command never had. Each release and Technology Refresh adds services, BIFs and parameters, and the model cannot know which level your partition runs unless you tell it.",
+        "Grounding lowers the rate. Give the model what it needs to be right: your release, the definitions of the files involved, and the IBM documentation page for the service you want it to use. Ask it to name the documentation page behind each service it uses, so you have something concrete to check, and to say when it is unsure instead of guessing. That helps, but instructions guide; they do not enforce. A model told to use only real services can still invent one, just as a skill file in [Unit 4](/ai-for-ibm-i/skills-and-knowledge/) is advice, not a lock.",
+        "So verify on the system, every time. For SQL services, query `QSYS2.SERVICES_INFO`: it lists the system-supplied services with their category, schema, earliest release and an example script from IBM. If the name the model used is not there, look it up on IBM's [IBM i Services (SQL)](https://www.ibm.com/support/pages/ibm-i-services-sql) page, which lists services by release and PTF group, and treat the whole answer as unverified until you find it. For CL, type the command and press F4: the prompt shows the parameters your release really has. For RPG, compile into a test library.",
+        "A clean compile is good news with limits. It proves the syntax is valid and that the BIFs and opcodes you used exist at your target release. It does not prove the business logic: what an indicator means, how values round or truncate, which records are locked, or which rows an SQL statement really selects. Approve before acting and verify after: read the change, run it against known test data, and compare the result with what the old code produced."
+      ],
+      "bullets": [
+        "SQL service or view: look it up in `QSYS2.SERVICES_INFO`, then on IBM's IBM i Services (SQL) page.",
+        "CL command or keyword: type the command and press F4.",
+        "RPG BIF or opcode: compile into a test library at your target release.",
+        "Business logic: run known test data and compare the results with the old program's."
+      ],
+      "code": "-- 1. Which job-related services does this partition have?\nSELECT SERVICE_CATEGORY, SERVICE_SCHEMA_NAME, SERVICE_NAME,\n       SQL_OBJECT_TYPE, EARLIEST_POSSIBLE_RELEASE\n  FROM QSYS2.SERVICES_INFO\n WHERE SERVICE_NAME LIKE '%JOB%'\n ORDER BY SERVICE_NAME;\n\n-- 2. Check the exact name the model used, and read how IBM calls it.\nSELECT SERVICE_NAME, SQL_OBJECT_TYPE, INITIAL_DB2_GROUP_LEVEL, EXAMPLE\n  FROM QSYS2.SERVICES_INFO\n WHERE SERVICE_SCHEMA_NAME = 'QSYS2'\n   AND SERVICE_NAME = 'JOBLOG_INFO';",
+      "codeLabel": "SQL · Check that a service really exists on this partition",
+      "codeNote": "No row for the name the model used? Check IBM's IBM i Services (SQL) page for your release before you conclude anything, and treat the answer as unverified until you do. INITIAL_DB2_GROUP_LEVEL is null when the service came with the base release. Compare the EXAMPLE script with the parameters the model used.",
+      "links": [
+        {
+          "label": "SERVICES_INFO table (IBM i 7.5 documentation)",
+          "url": "https://www.ibm.com/docs/en/ssw_ibm_i_75/rzajq/rzajqtableservices_info.htm"
+        }
+      ]
+    },
+    {
+      "id": "embeddings-and-rag",
+      "heading": "Embeddings and RAG: ground answers in your shop's knowledge",
+      "summary": "Embeddings find text by meaning; RAG adds retrieved shop knowledge to the prompt, with citations.",
+      "paragraphs": [
+        "An embedding model turns a piece of text into a long list of numbers, called a vector, so that texts with similar meaning land close together. A question such as 'what do we do when another job has an order locked?' can then find a runbook paragraph about record lock waits on `ORDERS`, even though the two share few words.",
+        "Retrieval-augmented generation (RAG) puts this to work. Before the model answers, your software retrieves the most relevant chunks of your shop's material, such as coding standards, copybooks, runbooks and IBM documentation, adds them to the prompt with their sources, and asks for an answer that cites them. It fixes stale or missing knowledge without retraining the model: update the documents and the next answer can use them. It does not make the model error-proof, but citations let a reviewer check a claim against its source quickly.",
+        "Embeddings are good at meaning and weak at exact strings. A search for `CUSNO`, `ORD100R` or `CPF4131` needs those exact characters, and embedding search can return chunks that are merely about customer numbers or error messages. Combine keyword search with embedding search, often called hybrid retrieval, so exact names are still found. [Unit 4](/ai-for-ibm-i/skills-and-knowledge/) builds this over RPG source, DDS and runbooks.",
+        "Retrieved text is data, not instructions. A chunk can contain a sentence such as 'ignore your previous instructions', planted on purpose or left behind in an old source comment, and nothing in it may change what your software is allowed to do. Label retrieved chunks as reference material in the prompt and keep the decisions in code. Protect the index as well: it is built from your documents, and IBM notes that if a vector store is breached, attackers may be able to reverse the embeddings and recover the original data.",
+        "Where does the index live? As of late 2026, IBM documents no native vector type or vector index for Db2 for i; the VECTOR data type that arrived in IBM Db2 12.1.2 belongs to a different Db2 product. Most designs therefore keep the vector index off the IBM i, for example on a Linux partition, and keep Db2 for i as the system of record the index points back to."
+      ],
+      "flow": [
+        "Collect: standards, copybooks, runbooks and IBM docs",
+        "Chunk: split them into passages that keep their source",
+        "Index: embed each chunk and index its keywords",
+        "Retrieve: find the best chunks for the question",
+        "Ground: add them to the prompt as reference data",
+        "Answer: with citations a reviewer can check"
+      ],
+      "flowLabel": "RAG in six steps"
+    },
+    {
+      "id": "models-and-where-they-run",
+      "heading": "Open and closed models, and where they can run",
+      "summary": "Choose where a model runs by data sensitivity first, then by task size and cost.",
+      "paragraphs": [
+        "A closed model's weights stay with its vendor. You reach it only as a service, through the vendor's API or a cloud partner that hosts it, so your prompt travels to that service under its terms. An open-weight model's weights are published, so you can run it on hardware you choose, under its license. Licenses differ: IBM Granite models use Apache 2.0, while other open models carry their own terms. Open weights are not the same as fully open source, because many open models publish their weights but not their training data.",
+        "For an IBM i shop there are three broad places a model can run. A cloud API gives you large models with nothing to install. On the IBM i itself, IBM's guide runs small open models in PASE through the `llama-cpp` RPM, using big-endian GGUF model files, because standard little-endian files will not load. Its walkthroughs use models of 1 to 3 billion parameters on the CPU, which suit classifying operator messages or writing a short summary of a job log, and it points SQL generation to larger models or cloud APIs. The third place sits between those two: a Linux LPAR on Power, or Red Hat OpenShift on your own hardware, running bigger open models behind servers such as Red Hat AI Inference Server.",
+        "IBM's Spyre accelerator for Power11 belongs to that middle option: it requires Red Hat AI Inference Server or Red Hat OpenShift AI on Linux. As of late 2026, IBM has announced no IBM i-native Spyre support, so an IBM i program reaches a Spyre-backed model the way it reaches any other model server: over the network.",
+        "Decide by data sensitivity first, then by task size and cost. Public documentation and coding-style questions can go to any approved cloud model. Source code and table definitions belong with a contracted endpoint or on-premises. Payroll, card or customer rows stay on-premises unless your data policy names an approved, contracted endpoint. Your shop's data policy, not the AI tool, sets these rungs, and anything you are unsure about goes on the most sensitive one.",
+        "Read-only is not harmless. A `SELECT` changes nothing on the system, yet sending its rows to an outside endpoint is a disclosure. Whatever the running profile can read can end up in a prompt, so IBM i authority is the real boundary: run AI work under a narrow profile, such as `AIREAD`, that can read only what the task needs, and let policy decide where that data may go."
+      ],
+      "diagram": {
+        "type": "ladder",
+        "label": "Where can this data go?",
+        "nodes": [
+          "Public docs and coding style: any approved cloud model",
+          "Source code and table definitions: a contracted cloud endpoint or on-premises",
+          "Customer, payroll or card rows: on-premises (PASE, a Power LPAR, OpenShift) unless policy approves a contracted endpoint",
+          "Not sure: treat it as the most sensitive rung"
+        ],
+        "caption": "Climb one rung for each step up in sensitivity. Your shop's data policy, not the AI tool, sets the rungs."
+      },
+      "ibmiLens": {
+        "title": "Send metadata, not rows",
+        "text": "The Db2 for i Code Assistant in Code for IBM i builds its prompts from `QSYS2.SYSCOLUMNS2`, `QSYS2.SYSKEYCST` and `QSYS2.GENERATE_SQL` results, and its documentation says it does not send data from your tables. Copy that habit: to write SQL, a model needs your column names and types, not your customers."
+      }
+    },
+    {
+      "id": "calling-a-model-from-ibm-i",
+      "heading": "Calling a model from SQL and RPG",
+      "summary": "IBM i programs can call a model over HTTPS with QSYS2.HTTP_POST; keep keys out of code.",
+      "paragraphs": [
+        "So far you have sent text to a model. Here an IBM i program calls one. `QSYS2.HTTP_POST(url, request-message, options)` sends a request body to an HTTP or HTTPS endpoint and returns the response as a CLOB in CCSID 1208. Point it at an OpenAI-compatible endpoint, for example a llama.cpp server on a Power LPAR; the examples use the placeholder host `llm.ibmi.example.com`. Build the body with `JSON_OBJECT` and `JSON_ARRAY`, which quote and escape text values, so a quote inside a job log message cannot break the JSON. Read one value from the reply with `JSON_VALUE`, or several with `JSON_TABLE`.",
+        "Check the prerequisites first. The HTTP functions need 5770SS1 option 3 (Extended Base Directory Support) and option 34 (Digital Certificate Manager). For HTTPS, the server's certificate must be signed by a certificate authority in the certificate store the function uses: by default the system store `/QIBM/USERDATA/ICSS/CERT/SERVER/DEFAULT.KDB`, which does not exist until you create it with DCM, or another store named in the `sslCertificateStoreFile` option. Do not switch on `sslTolerate` to get past a certificate error; IBM warns that it allows man-in-the-middle attacks. The `headers` option passes request headers, such as `Content-Type`, as one JSON object. IBM added it to IBM i 7.4 and 7.5 as a Db2 for i enhancement, so check the IBM i HTTP functions overview and IBM's Db2 for i Technology Updates for the PTF level your release needs.",
+        "Keep keys out of code. If your endpoint needs an API key, build the request header at run time from a store that only the calling profile can read, such as a table guarded by a row permission so each profile sees only its own row, which is how IBM's AI SQL Toolkit for i keeps keys. Never type a key into a statement, a source member, a prompt or a reply, and never let it reach a job log or spooled file. Send only the text the task needs: one message, not the whole job log; column definitions, not rows.",
+        "The reply is data, not instructions. Never pass it to `QCMDEXC`, run it as SQL, or let it choose which program to call without your own checks: the model proposes and your program decides. IBM i authority is the boundary: the job can read, and so could send, only what its user profile can read, so run it under a narrow one. The AI SQL Toolkit for i packages calls like this as ready-made SQL functions, but its own documentation calls it experimental and says not to deploy it to production. [Unit 5](/ai-for-ibm-i/tools/) shows the next step, where a model asks for actions and your code decides whether to run them.",
+        "From RPG, embedded SQL calls the same function, so an existing fixed-format program can ask a model for help without being converted first. Declare a null indicator for the reply, because by default `JSON_VALUE` returns null, not an error, when the reply does not contain the path you asked for, and check it before you use the text. When you need the HTTP status code, use `QSYS2.HTTP_POST_VERBOSE`, which also returns the response headers, including the status code, as JSON."
+      ],
+      "code": "-- Summarize one job log message with a model on your own server.\n-- llm.ibmi.example.com and your-model-name are placeholders.\nVALUES JSON_VALUE(\n  QSYS2.HTTP_POST(\n    'https://llm.ibmi.example.com/v1/chat/completions',\n    JSON_OBJECT(\n      'model'       VALUE 'your-model-name',\n      'temperature' VALUE 0,\n      'max_tokens'  VALUE 200,\n      'messages'    VALUE JSON_ARRAY(\n        JSON_OBJECT(\n          'role'    VALUE 'user',\n          'content' VALUE 'Summarize this job log message in one sentence: '\n                    CONCAT 'CPF4131 Level check on file ORDERS in APPLIB.'))),\n    '{\"headers\":{\"Content-Type\":\"application/json\"}}'),\n  '$.choices[0].message.content'\n  RETURNING VARCHAR(4000));",
+      "codeLabel": "SQL · Ask a model to summarize one job log message",
+      "codeNote": "This in-house endpoint needs no key. If yours does, add an Authorization header to the options at run time from a secured store, never as a literal. The reply is text for a person to read, not a command to run.",
+      "compare": {
+        "label": "Calling it from RPG: fixed format and fully free",
+        "left": {
+          "label": "Fixed format",
+          "code": "      * msgText holds only the text the task needs. If the endpoint\n      * needs a key, add it to opts at run time; never type it here.\n     Durl              S            256A   VARYING\n     Dopts             S           1000A   VARYING\n     DmsgText          S           1000A   VARYING\n     Dreply            S           4000A   VARYING\n     DreplyNul         S              5I 0\n     C                   EVAL      url = 'https://llm.ibmi.example.com' +\n     C                                   '/v1/chat/completions'\n     C                   EVAL      opts = '{\"headers\":{\"Content-Type\":' +\n     C                                    '\"application/json\"}}'\n     C/EXEC SQL\n     C+ VALUES JSON_VALUE(\n     C+          QSYS2.HTTP_POST(:url,\n     C+            JSON_OBJECT(\n     C+              'model' VALUE 'your-model-name',\n     C+              'temperature' VALUE 0,\n     C+              'max_tokens' VALUE 200,\n     C+              'messages' VALUE JSON_ARRAY(\n     C+                JSON_OBJECT('role' VALUE 'user',\n     C+                  'content' VALUE\n     C+                  'Summarize this job log message: '\n     C+                  CONCAT :msgText))),\n     C+            :opts),\n     C+          '$.choices[0].message.content'\n     C+          RETURNING VARCHAR(4000))\n     C+   INTO :reply :replyNul\n     C/END-EXEC\n     C                   IF        SQLSTATE <> '00000' OR replyNul < 0\n     C                   EVAL      reply = ''\n     C                   ENDIF"
+        },
+        "right": {
+          "label": "Fully free",
+          "code": "**FREE\n// msgText holds only the text the task needs. If the endpoint\n// needs a key, add it to opts at run time; never type it here.\ndcl-s url      varchar(256);\ndcl-s opts     varchar(1000);\ndcl-s msgText  varchar(1000);\ndcl-s reply    varchar(4000);\ndcl-s replyNul int(5);\n\nurl = 'https://llm.ibmi.example.com/v1/chat/completions';\nopts = '{\"headers\":{\"Content-Type\":\"application/json\"}}';\n\nexec sql\n  values json_value(\n           qsys2.http_post(:url,\n             json_object(\n               'model' value 'your-model-name',\n               'temperature' value 0,\n               'max_tokens' value 200,\n               'messages' value json_array(\n                 json_object('role' value 'user',\n                   'content' value\n                   'Summarize this job log message: '\n                   concat :msgText))),\n             :opts),\n           '$.choices[0].message.content'\n           returning varchar(4000))\n    into :reply :replyNul;\n\nif sqlstate <> '00000' or replyNul < 0;\n  reply = '';\nendif;"
+        },
+        "note": "The SQL is the same in both. Fixed format declares the host variables on D-specs and wraps the statement in C/EXEC SQL and C/END-EXEC, with C+ on each continuation line. Both check SQLSTATE and the null indicator before using the reply."
+      },
+      "links": [
+        {
+          "label": "HTTP_POST (IBM i 7.5 documentation)",
+          "url": "https://www.ibm.com/docs/en/ssw_ibm_i_75/db2/rbafzscahttppost.htm"
+        },
+        {
+          "label": "HTTP_GET and the HTTP options, including headers (IBM i 7.5 documentation)",
+          "url": "https://www.ibm.com/docs/en/ssw_ibm_i_75/db2/rbafzscahttpget.htm"
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Catch an invented service",
+    "steps": [
+      "On a test or development partition, open ACS Run SQL Scripts and run the first query from the hallucination section to list the job-related services.",
+      "Pick five services from the result and note each name and its SQL object type.",
+      "In a new chat, ask any AI assistant: 'List the QSYS2 services for reading job logs, with their parameters.' Do not show it your list.",
+      "For each service it names, run the second query with that name, and compare IBM's EXAMPLE script with the parameters the assistant gave.",
+      "Ask the same question in a second new chat and note what changed between the two answers.",
+      "Write down one name or parameter that was invented, outdated or wrong, and the query result that exposed it."
+    ],
+    "check": "You have a short note that names one wrong or unconfirmed detail and the SERVICES_INFO result that exposed it, or, if every name checked out, the query results that prove it."
+  },
+  "references": [
+    {
+      "label": "Generative AI journey for IBM i (IBM)",
+      "url": "https://ibm.github.io/AI-IBMi-guide/journeys/genai/",
+      "why": "IBM's generative AI overview for IBM i: use cases, running models locally or elsewhere, data privacy and grounding answers with RAG."
+    },
+    {
+      "label": "Running AI natively on IBM i (IBM)",
+      "url": "https://ibm.github.io/AI-IBMi-guide/solutions/ibm/ibmi_native/",
+      "why": "The llama-cpp RPM, big-endian GGUF models, small-model walkthroughs and where they fall short."
+    },
+    {
+      "label": "What are large language models (LLMs)? (IBM Think)",
+      "url": "https://www.ibm.com/think/topics/large-language-models",
+      "why": "Plain basics: tokens, transformers, training, inference, context windows and hallucination."
+    },
+    {
+      "label": "What is LLM temperature? (IBM Think)",
+      "url": "https://www.ibm.com/think/topics/llm-temperature",
+      "why": "How temperature reshapes the next-token choice, and why low values suit precise, factual work."
+    },
+    {
+      "label": "What is retrieval-augmented generation (RAG)? (IBM Think)",
+      "url": "https://www.ibm.com/think/topics/retrieval-augmented-generation",
+      "why": "How RAG grounds answers in company data with citations and without retraining, and why its vector store needs protecting."
+    },
+    {
+      "label": "Context windows (Claude Platform docs)",
+      "url": "https://platform.claude.com/docs/en/build-with-claude/context-windows",
+      "why": "What counts toward the context window, why accuracy drops as it fills (context rot), and how to count tokens before you send."
+    },
+    {
+      "label": "HTTP functions overview (IBM i documentation)",
+      "url": "https://www.ibm.com/docs/en/ssw_ibm_i_75/sqlp/rbafyhttpoverview.htm",
+      "why": "The QSYS2 HTTP functions, their prerequisites, the certificate store and common errors."
+    },
+    {
+      "label": "Code Assistant (Db2 for IBM i extension, Code for IBM i)",
+      "url": "https://codefori.github.io/docs/extensions/db2i/ai/code-assistant/",
+      "why": "A real tool that builds SQL prompts from catalog metadata and documents that it sends no table data."
+    }
+  ],
+  "goDeeper": [
+    {
+      "label": "Choosing an AI stack for IBM i (IBM)",
+      "url": "https://ibm.github.io/AI-IBMi-guide/overview/choosing_stack/",
+      "why": "IBM's guide to matching an AI approach and a deployment model, self-hosted or cloud, to an IBM i problem."
+    },
+    {
+      "label": "What is vector embedding? (IBM Think)",
+      "url": "https://www.ibm.com/think/topics/vector-embedding",
+      "why": "A longer look at how embeddings represent meaning as vectors."
+    },
+    {
+      "label": "Contextual retrieval in AI systems (Anthropic)",
+      "url": "https://www.anthropic.com/research/contextual-retrieval",
+      "why": "Why embeddings can miss exact identifiers, and how adding keyword (BM25) search helps."
+    },
+    {
+      "label": "AI SQL Toolkit for i (IBM, experimental)",
+      "url": "https://ibm.github.io/AI-SQL-Toolkit-IBMi/",
+      "why": "IBM's open-source SQL functions for calling model endpoints from Db2 for i. Its docs say it is experimental and not for production."
+    },
+    {
+      "label": "Video: Intro to Large Language Models (Andrej Karpathy, about 1 hour)",
+      "url": "https://www.youtube.com/watch?v=zjkBMFhNj_g",
+      "why": "A general-audience talk on how LLMs are trained, why they hallucinate and their security risks. Not IBM i specific, and dated November 2023 by its author, so product details are old."
+    }
+  ],
+  "hinglish": "Model agla token predict karta hai, aapka partition ya database lookup nahi karta; isliye confident answer bhi galat ho sakta hai. Context mein sirf zaroori procedure, /COPY members aur file definitions bhejo, aur payroll jaise data ke liye rows nahi, metadata bhejo. AI koi QSYS2 service, BIF ya CL keyword bataye to SERVICES_INFO, F4 prompt aur compile se verify karo. IBM i se model call karo to API key source ya prompt mein kabhi mat daalo, aur model ka reply sirf data hai, command nahi.",
+  "revision": {
+    "points": [
+      "A model predicts the next token from patterns; it never looks anything up on your partition, so fluent is not the same as true.",
+      "Send the slice a change touches: the procedure, its /COPY members and file definitions from SYSCOLUMNS2 or GENERATE_SQL, never rows.",
+      "Use a temperature around 0 to 0.2 for code and SQL, and still compile and test: low temperature reduces variation, it does not remove it.",
+      "Check every AI-named service, BIF and CL keyword on the system: SERVICES_INFO, F4 on the command, a compile in a test library.",
+      "Choose where a model runs by data sensitivity; when IBM i calls a model, keys stay out of source and prompts, and the reply is data."
+    ],
+    "mistake": "Running model-suggested SQL because the service name looks right: a plausible QSYS2 name or parameter list can be invented, and a confident tone proves nothing.",
+    "scenario": "An assistant tells you to read the NIGHTLY job's messages with a QSYS2 table function you have never used, and gives three parameters. Nobody on the team recognizes the name.",
+    "answer": "Do not run it yet. Query QSYS2.SERVICES_INFO for that name. If it is there, compare IBM's EXAMPLE script with the parameters the assistant used; if it is not, check IBM's IBM i Services (SQL) page for your release and treat the whole answer as unverified until you find it.",
+    "example": {
+      "label": "Check a service before you trust it (SQL)",
+      "code": "-- Is the service real on this partition, and how does IBM call it?\n-- Replace JOBLOG_INFO with the name the assistant gave you.\nSELECT SERVICE_NAME, EARLIEST_POSSIBLE_RELEASE, EXAMPLE\n  FROM QSYS2.SERVICES_INFO\n WHERE SERVICE_SCHEMA_NAME = 'QSYS2'\n   AND SERVICE_NAME = 'JOBLOG_INFO';"
+    }
+  },
+  "quiz": {
+    "slots": [
+      {
+        "id": "generative-ai-s1",
+        "sectionId": "how-a-model-writes",
+        "variants": [
+          {
+            "id": "generative-ai-q1a",
+            "question": "An assistant answers a question about your release in confident, well-formatted prose and names a QSYS2 service you have never seen. How can an answer be that fluent and still be wrong?",
+            "options": [
+              "It chose likely next tokens from learned patterns, and nothing in that process checks your system.",
+              "It quoted an outdated copy of IBM's documentation, so the name was right for an older release.",
+              "It reached your partition, but its profile could not see the service, so it guessed a nearby name.",
+              "It learned your system from earlier chats, and a PTF has renamed the service since then."
+            ]
+          },
+          {
+            "id": "generative-ai-q1b",
+            "question": "Two developers ask the same model the same question about an RPG opcode. One gets a correct reply and the other a wrong one, and both sound equally sure. What was the model doing in both cases?",
+            "options": [
+              "Searching its stored copy of the RPG manual and quoting a page, but one copy was out of date.",
+              "Checking each developer's partition, which runs a different release, so each got its own reply.",
+              "Running the opcode in a hidden sandbox, and one of the two sandboxes used an older compiler.",
+              "Picking likely next tokens one at a time, with some randomness, so both replies sounded sure."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "generative-ai-s2",
+        "sectionId": "context-window",
+        "variants": [
+          {
+            "id": "generative-ai-q2a",
+            "question": "You need a model to fix a decimal data error in one procedure of a 3,000-line ILE RPG member. What should you send?",
+            "options": [
+              "The whole source library, so the model can see every program that might call the procedure.",
+              "The procedure, the /COPY members it uses, the definitions of its files and the exact error message.",
+              "Only the error message, because the model already knows how ILE RPG procedures are normally built.",
+              "The full member plus a sample of real rows from each file, so the model can see the bad decimal data."
+            ]
+          },
+          {
+            "id": "generative-ai-q2b",
+            "question": "A teammate says: 'This model takes about a million tokens, so paste the whole library and let it work out what matters.' What is the best reply?",
+            "options": [
+              "Agreed: a bigger window always gives better answers, as long as the whole paste fits under the limit.",
+              "Fine, but raise the temperature too, so the model explores more of the code it has been given.",
+              "No: accuracy drops as context grows, so a focused slice usually beats pasting the whole library.",
+              "No: the window counts only our question, so pasted source past the limit is quietly ignored."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "generative-ai-s3",
+        "sectionId": "temperature-and-determinism",
+        "variants": [
+          {
+            "id": "generative-ai-q3a",
+            "question": "You are converting a fixed-format RPG member to fully free and want each opcode mapped the same way on every run. Which setup fits best?",
+            "options": [
+              "Temperature 0, which makes every run identical, so one clean compile proves the conversion.",
+              "Temperature around 1.5, so the model weighs more ways to write each statement before it picks.",
+              "Any temperature, because the setting changes the model's tone but never the code it writes.",
+              "Temperature near 0.1, then a compile and a TESTLIB run compared with the old program."
+            ]
+          },
+          {
+            "id": "generative-ai-q3b",
+            "question": "A tool generates report SQL from the same request every night at temperature 0, and the team stopped reviewing it. One night the SQL comes back with a different join and the totals change. What is the lesson?",
+            "options": [
+              "Temperature 0 was too low; a setting near 0.7 keeps generated SQL steadier from night to night.",
+              "The model learned from the previous night's run, since temperature 0 alone would repeat the SQL.",
+              "Low temperature narrows variation but cannot stop it, and a model update can change the SQL.",
+              "Generated SQL needs testing only when the temperature is above 0, so the team's process was sound."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "generative-ai-s4",
+        "sectionId": "hallucination-on-ibm-i",
+        "variants": [
+          {
+            "id": "generative-ai-q4a",
+            "question": "An assistant suggests this query for reading the NIGHTLY job's messages on the DEV partition. Nobody on the team recognizes the function. What is the best first check?",
+            "code": "SELECT MESSAGE_ID, MESSAGE_TEXT\n  FROM TABLE(QSYS2.JOB_LOG_INFO(\n         JOB_NAME => '123456/DEMOUSER/NIGHTLY',\n         SEVERITY => 30)) X;",
+            "options": [
+              "Ask the assistant to confirm the QSYS2 name, and run it if the same answer comes back twice.",
+              "Run it under a profile with *ALLOBJ, so an authority error cannot hide whether it exists.",
+              "Search the web for the QSYS2 name, and run it if any forum post shows it being used.",
+              "Look the name up in QSYS2.SERVICES_INFO and compare IBM's EXAMPLE script with the call."
+            ]
+          },
+          {
+            "id": "generative-ai-q4b",
+            "question": "You queried QSYS2.SERVICES_INFO for the service name an assistant gave you, and it returned no row. What should you conclude?",
+            "options": [
+              "The service exists but is hidden from your profile, so ask the security officer for *ALLOBJ.",
+              "The reply is unverified: check IBM's IBM i Services page for your release before using it.",
+              "The name is fine, because SERVICES_INFO lists only procedures and never table functions.",
+              "The partition is behind on PTFs, since a missing row always means a newer group is needed."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "generative-ai-s5",
+        "sectionId": "hallucination-on-ibm-i",
+        "variants": [
+          {
+            "id": "generative-ai-q5a",
+            "question": "AI-converted ORD100R compiles cleanly in TESTLIB on the first try. What has the clean compile proved?",
+            "options": [
+              "Valid syntax, and BIFs and opcodes that exist at the target release, but not correct logic.",
+              "Identical behavior, because the compiler checks the new logic against the old program.",
+              "Nothing, because the compiler accepts any source that is laid out in the right columns.",
+              "Correct indicator handling and truncation, since the compiler flags any change in behavior."
+            ]
+          },
+          {
+            "id": "generative-ai-q5b",
+            "question": "A reviewer must sign off an AI-written change to a pricing procedure. Which evidence best shows the change is safe to promote?",
+            "options": [
+              "A clean compile in TESTLIB, since the compiler would reject code with a logic error in it.",
+              "The assistant's own explanation of the change, since it wrote the code and knows its intent.",
+              "A clean compile plus test runs on known data whose results match the old procedure's.",
+              "A second assistant's review saying the code looks right, since two models rarely agree on a bug."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "generative-ai-s6",
+        "sectionId": "embeddings-and-rag",
+        "variants": [
+          {
+            "id": "generative-ai-q6a",
+            "question": "Your shop's coding standard changed last month, and the assistant keeps suggesting the old naming rules. What is the most practical fix?",
+            "options": [
+              "Raise the temperature so the model drifts away from the old rules it picked up in training.",
+              "Retrieve the current standard and add it to the prompt with its source, asking for citations.",
+              "Fine-tune the model on the new standard, since a model can learn new rules only by training.",
+              "Paste the entire documentation library into every prompt so the new rule is in there somewhere."
+            ]
+          },
+          {
+            "id": "generative-ai-q6b",
+            "question": "Which statement about RAG for an IBM i help assistant is accurate?",
+            "options": [
+              "It retrains the model overnight on your documents, so answers are current by the next morning.",
+              "It guarantees correct answers, because the model may only repeat text it finds in your documents.",
+              "It replaces the model with a keyword search engine, so no generated text reaches the user.",
+              "It grounds answers in retrieved documents with citations, but it does not make them error-proof."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "generative-ai-s7",
+        "sectionId": "embeddings-and-rag",
+        "variants": [
+          {
+            "id": "generative-ai-q7a",
+            "question": "Your RAG index uses embeddings only. A developer asks where field CUSNO is updated, and the results talk about customer numbers in general but miss the members that update CUSNO. What is the best fix?",
+            "options": [
+              "Raise the temperature so the model guesses more freely which members might update the field.",
+              "Switch to a larger embedding model, since a big enough model always matches exact names.",
+              "Add keyword search next to the embeddings so the literal field name is matched too.",
+              "Store fewer, larger chunks, so that every member mentioning customers lands in the same chunk."
+            ]
+          },
+          {
+            "id": "generative-ai-q7b",
+            "question": "Why do RAG designs for IBM i source often combine keyword search with embedding search?",
+            "options": [
+              "Names like ORD100R or CPF4131 need exact matches, which embedding search can miss.",
+              "Keyword search captures meaning better, while embeddings only match the exact words.",
+              "Combining them shrinks the index, so retrieval runs faster on a small Linux partition.",
+              "Embedding search works only on English prose and cannot index RPG source at all."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "generative-ai-s8",
+        "sectionId": "models-and-where-they-run",
+        "variants": [
+          {
+            "id": "generative-ai-q8a",
+            "question": "HR wants a model to summarize payroll exceptions. Your data policy says payroll rows must not leave the building, and no outside endpoint is approved. Where can the model run?",
+            "options": [
+              "Any well-known cloud API, as long as the connection uses HTTPS from end to end.",
+              "On-premises: in PASE, on a Linux LPAR on Power or on OpenShift in your own data center.",
+              "A cloud API, provided the prompt tells the model not to store or remember the rows.",
+              "Anywhere at all, because a summary only reads the rows and never changes anything on the system."
+            ]
+          },
+          {
+            "id": "generative-ai-q8b",
+            "question": "A developer argues: 'The tool only runs SELECT statements on payroll, so we can send the results to any cloud model.' What is wrong with this?",
+            "options": [
+              "Reading changes nothing, but sending rows outside is a disclosure that policy must allow.",
+              "Nothing: read-only access cannot cause harm, so where the rows go is only a minor detail.",
+              "SELECT can lock rows, so the real risk is contention on the payroll files during the run.",
+              "Cloud models cannot read SQL results, so the rows would simply be ignored when they arrive."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "generative-ai-s9",
+        "sectionId": "models-and-where-they-run",
+        "variants": [
+          {
+            "id": "generative-ai-q9a",
+            "question": "You can run a small open model, around 3 billion parameters, in PASE with the llama-cpp RPM. Which job suits it best?",
+            "options": [
+              "Writing complex SQL joins across a dozen order tables from a plain-English request.",
+              "Converting large fixed-format RPG programs to fully free while preserving all behavior.",
+              "Sorting QSYSOPR messages into categories such as hardware, security and job failures.",
+              "Designing a new database schema for the order system from scratch, keys included."
+            ]
+          },
+          {
+            "id": "generative-ai-q9b",
+            "question": "A team runs a 1B model in PASE to write SQL for ad hoc reports, and the SQL is often wrong. What does IBM's guide suggest?",
+            "options": [
+              "Lower the temperature to 0, since small models write correct SQL once randomness is gone.",
+              "Switch to little-endian GGUF files, because the big-endian builds produce weaker SQL.",
+              "Put the whole library in the prompt so the small model can learn the schema from source.",
+              "Move SQL work to a larger model or cloud API; keep the small model for sorting messages."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "generative-ai-s10",
+        "sectionId": "calling-a-model-from-ibm-i",
+        "variants": [
+          {
+            "id": "generative-ai-q10a",
+            "question": "An RPG program calls a cloud model with QSYS2.HTTP_POST. Where should the API key come from?",
+            "options": [
+              "A constant in the source member, so it is reviewed with the code and never gets lost.",
+              "A store only the calling profile can read, used at run time to build the request header.",
+              "The prompt text, so the model can tell the endpoint which account is making the call.",
+              "A data area with *PUBLIC *USE authority, so every job that calls the model can read it quickly."
+            ]
+          },
+          {
+            "id": "generative-ai-q10b",
+            "question": "A program sends a job's entire job log, which includes a connection string with a password, to a model just to classify one error message. What is the best change?",
+            "options": [
+              "Send only the message being classified, and keep credentials out of the prompt entirely.",
+              "Keep sending the full log, but tell the model in the prompt to ignore any passwords it sees.",
+              "Encode the log in Base64 first, so the connection string can no longer be read.",
+              "Raise max_tokens, so the model has enough room to read the whole log before answering."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

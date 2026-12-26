@@ -41,8 +41,11 @@ npm run preview:netlify
 npm test
 npm run typecheck
 npm run lint
+npm run check:functions
 npm run build:netlify
 ```
+
+`check:functions` bundles each Netlify Function with esbuild and loads it with no environment. It needs the generated `netlify/lib/ai-answers.enc.mjs` (see [AI track](#ai-track)).
 
 The Netlify build also checks all generated HTML pages for unique metadata, self-canonicals, structured-data syntax, internal links, and reader-page anchors. See [SEO and indexing](docs/seo-and-indexing.md) for Search Console setup.
 
@@ -64,6 +67,24 @@ npm run build:netlify
 
 The generated `docs/` pages use GitHub-supported `<details>` blocks. Keep the inventory assertions, README totals, and HTML description synchronized if the bank size changes. See [RESEARCH.md](RESEARCH.md) for source methodology and [DEPLOYMENT.md](DEPLOYMENT.md) for publishing.
 
+## AI track
+
+[From IBM i Developer to IBM i AI Engineer](https://learn-as400.netlify.app/ai-for-ibm-i/), Part 1, has six units that open in order:
+
+1. The new AI paradigm
+2. Generative AI
+3. Prompting
+4. Skills and knowledge
+5. Tools
+6. MCP
+
+Reading is open to everyone and needs no account. Each unit ends with a 5-10 question quiz; scoring at least 80% opens the next unit. Retries are unlimited.
+
+- **Grading:** quizzes are checked by a Netlify Function (`netlify/functions/ai-api.mjs`). The browser receives the questions and shuffled options, never the answers. A failed attempt shows only the score and the sections to re-read. A pass shows every explanation.
+- **Progress:** passes are saved in this browser and in a signed, HttpOnly cookie, so clearing site storage does not relock units.
+- **Badges:** each pass earns a unit badge, and all six earn the "AI for IBM i Developer" capstone. Claiming is optional: sign in with LinkedIn (Supabase Auth) to get a public verify page at `/badge/<id>` that shows the name from your LinkedIn account. You can delete the account and its badges from the track page.
+- **Content and answers:** the manifest is `content/ai-track.json` and the units are in `content/ai-track/<unit>.json`. Answers are never committed in plain text. They live in the git-ignored `private/ai-track-answers/` and ship only sealed (AES-256-GCM) in `netlify/lib/ai-answers.enc.mjs`, written by `npm run answers:encrypt`. [DEPLOYMENT.md](DEPLOYMENT.md#ai-track-backend) covers the key, the environment variables, the Supabase migration and the LinkedIn setup.
+
 ## Learning path
 
 1. Foundations: IBM i, objects, libraries, name resolution.
@@ -83,4 +104,4 @@ Research baseline date: **5 September 2026**; common-issue audit updated: **3 Oc
 
 Examples are explanatory fragments, not production-ready programs. They have not been compiled or executed on an IBM i host in this repository. The browser checks obvious source-shape errors and grades a reasoning question; checklist evidence and test outcomes are self-reported. A guided review is tied to the saved draft and is cleared when that draft changes. The browser-only checks do not compile RPGLE/CL; the optional companion service can compile a complete draft on a learner's own IBM i development system. Run the requirements and test cases there with the stated files and authorities. No IBM i credentials or connection are required to use the website. Progress and drafts stay in this browser and are not an authenticated examination record or synchronized across devices. If browser storage is unavailable, progress lasts for the current session.
 
-The site is static and sends no quiz answers to a backend. IBM, IBM i, AS/400, Db2, and RPG names are used for identification. This is an independent guide, not affiliated with IBM.
+Chapter and learning-path checkpoints are graded in the browser and send no quiz answers to a backend. The AI track is the exception: its unit quizzes are graded by a Netlify Function, and claiming a badge stores the badge and your LinkedIn name in Supabase. IBM, IBM i, AS/400, Db2, and RPG names are used for identification. This is an independent guide, not affiliated with IBM.

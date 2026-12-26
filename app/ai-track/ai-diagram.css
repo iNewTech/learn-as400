@@ -1,0 +1,130 @@
+/* AI track diagrams (lib/ai-diagram.mjs markup). Shared by the React unit page
+   and the static pages, which inline this file at build time. */
+.ai-diagram {
+  margin: 1.25rem 0;
+  padding: 1rem;
+  border: 1px solid #d6dee8;
+  border-radius: 12px;
+  background: #f7f9fc;
+  min-width: 0;
+}
+.ai-diagram-label {
+  margin: 0 0 0.6rem;
+  font-weight: 650;
+  color: #101e32;
+}
+.ai-diagram-hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ai-diagram-nodes {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: ai-node;
+}
+.ai-diagram-node {
+  position: relative;
+  min-width: 0;
+  padding: 0.65rem 0.8rem 0.65rem 2.6rem;
+  border: 1px solid #c9d5e3;
+  border-radius: 10px;
+  background: #fff;
+  color: #22324a;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  counter-increment: ai-node;
+}
+.ai-diagram-node::before {
+  content: counter(ai-node);
+  position: absolute;
+  left: 0.7rem;
+  top: 0.62rem;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: #185fa5;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.ai-diagram-node strong {
+  color: #101e32;
+}
+.ai-diagram--flow .ai-diagram-node:not(:last-child)::after,
+.ai-diagram--loop .ai-diagram-node:not(:last-child)::after {
+  content: '↓';
+  position: absolute;
+  left: 1.05rem;
+  bottom: -0.68rem;
+  color: #5b6b80;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+.ai-diagram--loop .ai-diagram-node::before {
+  background: #0f6e56;
+}
+.ai-diagram-return {
+  margin: 0.6rem 0 0;
+  color: #0f6e56;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.ai-diagram-return::before {
+  content: '↺ ';
+}
+.ai-diagram--lanes .ai-diagram-nodes {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+.ai-diagram--lanes .ai-diagram-node {
+  padding-left: 0.8rem;
+  border-top: 4px solid #378add;
+}
+.ai-diagram--lanes .ai-diagram-node::before {
+  display: none;
+}
+.ai-diagram--lanes .ai-diagram-node strong {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+.ai-diagram--layers .ai-diagram-nodes {
+  gap: 0;
+}
+.ai-diagram--layers .ai-diagram-node {
+  border-radius: 0;
+  border-top-width: 0;
+}
+.ai-diagram--layers .ai-diagram-node:first-child {
+  border-top-width: 1px;
+  border-radius: 10px 10px 0 0;
+}
+.ai-diagram--layers .ai-diagram-node:last-child {
+  border-radius: 0 0 10px 10px;
+}
+.ai-diagram--layers .ai-diagram-node::before {
+  background: #534ab7;
+}
+.ai-diagram--ladder .ai-diagram-node {
+  border-left: 4px solid #ef9f27;
+}
+.ai-diagram--ladder .ai-diagram-node::before {
+  background: #854f0b;
+}
+.ai-diagram-caption {
+  margin: 0.7rem 0 0;
+  color: #4a5b70;
+  font-size: 0.9rem;
+}
+@media print {
+  .ai-diagram {
+    break-inside: avoid;
+  }
+}
