@@ -856,8 +856,10 @@ test('the badge page shows the capstone and older academy badges', async () => {
   const academy = await visit(page, 'b'.repeat(32));
   assert.equal(academy.status, 200);
   const html = await academy.text();
-  assert.ok(html.includes('<h1>learn-ibmi academy badge</h1>'));
-  assert.ok(html.includes('RPGLE foundations'));
+  assert.ok(html.includes('<h1>RPGLE foundations</h1>'));
+  assert.ok(html.includes('<p class="sub">learn-ibmi academy</p>'));
+  assert.ok(html.includes('<title>RPGLE foundations badge awarded to l***@example.com · learn-ibmi</title>'));
+  assert.ok(!html.includes('badge badge'));
   assert.ok(html.includes('Awarded to <strong>l***@example.com</strong>'));
   assert.ok(html.includes('Passed the final assessment with a score of 90%'));
   assert.ok(html.includes('Issued by learn-ibmi on 23 September 2026'));
