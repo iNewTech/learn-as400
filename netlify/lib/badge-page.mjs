@@ -130,10 +130,11 @@ function describe(row, catalog) {
     return { spec, result, links: [[aiTrackPath(spec.id), `Read the unit: ${spec.unitTitle}`], HUB_LINK], ai: true };
   }
   const legacy = !row.track_id;
-  const name = legacy ? 'learn-ibmi academy badge' : 'learn-ibmi badge';
+  // The course title is the badge name, so titles read "RPGLE foundations badge awarded to …".
   const title = courseTitle(row.course_id);
+  const subheading = legacy ? 'learn-ibmi academy' : 'learn-ibmi';
   return {
-    spec: { id: String(row.course_id), kind: 'other', order: 0, topLabel: legacy ? 'Academy' : 'Badge', name, shortLabel: legacy ? 'Academy' : 'Badge', icon: 'award', level: 'Easy', unitTitle: title, subheading: title },
+    spec: { id: String(row.course_id), kind: 'other', order: 0, topLabel: legacy ? 'Academy' : 'Badge', name: title, shortLabel: legacy ? 'Academy' : 'Badge', icon: 'award', level: 'Easy', unitTitle: title, subheading },
     result: score === null ? '' : `Passed the ${legacy ? 'final assessment' : 'quiz'} with a score of ${score}%`,
     links: [['/', 'learn-ibmi home'], HUB_LINK],
     ai: false,
