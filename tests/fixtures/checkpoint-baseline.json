@@ -1,0 +1,237 @@
+{
+  "why": "Saved quiz progress (localStorage learn-as400-progress-v1) is keyed by these checkpoint ids, and a checkpoint counts as passed when the saved score equals its question count. Change an id or a count only on purpose: learners lose that checkpoint's saved progress.",
+  "checkpoints": [
+    {
+      "id": "ibm-i-basics",
+      "questions": 5
+    },
+    {
+      "id": "objects-libraries",
+      "questions": 5
+    },
+    {
+      "id": "files-operations",
+      "questions": 5
+    },
+    {
+      "id": "dds-pf-lf",
+      "questions": 5
+    },
+    {
+      "id": "sql-fundamentals",
+      "questions": 5
+    },
+    {
+      "id": "sql-cursors",
+      "questions": 5
+    },
+    {
+      "id": "rpg-foundations",
+      "questions": 8
+    },
+    {
+      "id": "rpg-opcodes",
+      "questions": 5
+    },
+    {
+      "id": "rpg-procedures",
+      "questions": 5
+    },
+    {
+      "id": "cl-clle",
+      "questions": 5
+    },
+    {
+      "id": "display-print-subfiles",
+      "questions": 5
+    },
+    {
+      "id": "jobs-job-queues",
+      "questions": 5
+    },
+    {
+      "id": "subsystems-pools",
+      "questions": 5
+    },
+    {
+      "id": "batch-scheduling",
+      "questions": 5
+    },
+    {
+      "id": "job-logs-messages",
+      "questions": 5
+    },
+    {
+      "id": "ile-objects",
+      "questions": 5
+    },
+    {
+      "id": "binding-signatures",
+      "questions": 5
+    },
+    {
+      "id": "activation-groups",
+      "questions": 5
+    },
+    {
+      "id": "data-queues",
+      "questions": 5
+    },
+    {
+      "id": "data-areas-message-queues",
+      "questions": 5
+    },
+    {
+      "id": "commitment-control",
+      "questions": 5
+    },
+    {
+      "id": "locks-isolation",
+      "questions": 5
+    },
+    {
+      "id": "debugging",
+      "questions": 5
+    },
+    {
+      "id": "system-operations",
+      "questions": 5
+    },
+    {
+      "id": "security-authorities",
+      "questions": 5
+    },
+    {
+      "id": "apis-integration",
+      "questions": 5
+    },
+    {
+      "id": "performance",
+      "questions": 5
+    },
+    {
+      "id": "real-world-scenarios",
+      "questions": 5
+    },
+    {
+      "id": "troubleshooting",
+      "questions": 5
+    },
+    {
+      "id": "tricky-questions",
+      "questions": 5
+    },
+    {
+      "id": "common-issues",
+      "questions": 10
+    },
+    {
+      "id": "coding-exercises",
+      "questions": 22
+    },
+    {
+      "id": "sql-file-ops/sql",
+      "questions": 14
+    },
+    {
+      "id": "sql-file-ops/codes",
+      "questions": 8
+    },
+    {
+      "id": "sql-file-ops/rpgle",
+      "questions": 12
+    },
+    {
+      "id": "sql-file-ops/files",
+      "questions": 12
+    },
+    {
+      "id": "sql-file-ops/errors",
+      "questions": 10
+    },
+    {
+      "id": "sql-file-ops/compare",
+      "questions": 8
+    },
+    {
+      "id": "issue-objects-authority",
+      "questions": 5
+    },
+    {
+      "id": "issue-rpg-ile",
+      "questions": 5
+    },
+    {
+      "id": "issue-sql-transactions",
+      "questions": 5
+    },
+    {
+      "id": "issue-cl-work-management",
+      "questions": 5
+    },
+    {
+      "id": "issue-files-displays",
+      "questions": 5
+    },
+    {
+      "id": "issue-integration-operations",
+      "questions": 5
+    },
+    {
+      "id": "scenario-chain-lock",
+      "questions": 5
+    },
+    {
+      "id": "scenario-sql-null",
+      "questions": 5
+    },
+    {
+      "id": "scenario-msgw",
+      "questions": 5
+    },
+    {
+      "id": "scenario-bind",
+      "questions": 5
+    },
+    {
+      "id": "code-drills",
+      "questions": 8
+    },
+    {
+      "id": "lesson-platform-foundations",
+      "questions": 5
+    },
+    {
+      "id": "lesson-data-and-files",
+      "questions": 5
+    },
+    {
+      "id": "lesson-db2-for-i",
+      "questions": 5
+    },
+    {
+      "id": "lesson-rpg-development",
+      "questions": 5
+    },
+    {
+      "id": "lesson-jobs-and-cl",
+      "questions": 5
+    },
+    {
+      "id": "lesson-ile-application-design",
+      "questions": 5
+    },
+    {
+      "id": "lesson-messaging-and-recovery",
+      "questions": 5
+    },
+    {
+      "id": "lesson-production-engineering",
+      "questions": 5
+    },
+    {
+      "id": "lesson-interview-lab",
+      "questions": 5
+    }
+  ]
+}

@@ -214,6 +214,39 @@ const topicIndexPage = () => {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${pageHead('AS400 and IBM i tutorials: RPGLE, Db2 SQL and CL', 'Browse IBM i and AS400 tutorials, RPGLE examples, Db2 SQL, CL commands, troubleshooting guides, coding exercises and AI articles by topic.', '/topics/', { '@type': 'CollectionPage' })}<style>${style}${readerStyle}</style></head><body><main><header><nav><a href="/">learn-ibmi</a> · <a href="/#questions">Interactive question bank</a></nav><p class="meta">IBM i LEARNING LIBRARY</p><h1>AS400 and IBM i tutorials</h1><p>Find a practical guide for the task in front of you: learn RPGLE, read and update files, query Db2 for i, manage batch jobs, or diagnose an error. Each path connects explanations and examples to official IBM documentation and related practice questions.</p><p>New to the platform? Start with <a href="/learn/platform-foundations/">IBM i foundations</a>. These tutorials cover concepts often searched as AS400, AS/400 or iSeries development, with release-specific details identified in the IBM references.</p></header><h2>Learn step by step</h2><div class="topic-list">${lessons.map((lesson) => `<a class="topic-card" href="/learn/${lesson.id}/"><strong>${esc(lesson.seoTitle || lesson.title)}</strong><p>${esc(lesson.summary || lesson.outcomes[0])}</p><small>${esc(lesson.level)} · ${lesson.sections.length} sections</small></a>`).join('')}</div><h2>SQL and RPG file operation reference</h2><ul>${Object.entries(referenceTitles).map(([id, title]) => `<li><a href="/guides/sql-file-ops/${id}/">${esc(title)}</a></li>`).join('')}</ul><h2>Interview questions and explanations</h2>${groups.map((group) => `<section><h3>${esc(group)}</h3><ul>${questionChapters.filter((chapter) => chapter.group === group).map((chapter) => `<li><a href="/${chapter.id}/">${esc(chapter.title)}</a> — ${esc(chapter.summary)}</li>`).join('')}</ul></section>`).join('')}<h2>Practise and troubleshoot</h2><ul><li><a href="/coding-exercises/">RPGLE and CLLE coding exercises</a>: tasks, examples and test cases.</li><li><a href="/common-issues/">Common IBM i issues</a>: symptoms, diagnostic steps and verification.</li></ul><h2><a href="/blogs/">AI on IBM i and development articles</a></h2><ul>${blogs.map((blog) => `<li><a href="${blogPath(blog)}">${esc(blog.title)}</a> — ${esc(blog.excerpt)}</li>`).join('')}</ul><footer>Independent learning guide · Verify examples on your IBM i development system using the linked IBM documentation.</footer></main></body></html>`;
 };
 
+// Linked from the app and the LinkedIn sign-in app; kept out of the sitemap and search results.
+const privacyUpdated = '2026-12-26';
+const privacyPage = () => {
+  const sections = [
+    ['Saved in your browser', [
+      'Quiz scores, lab progress, review notes, test notes and code drafts are saved in your browser on this device. They are not sent to learn-ibmi. Clearing this site’s data in your browser removes them.',
+      'The site also keeps copies of pages it has already shown you, so they still open when you are offline.',
+    ]],
+    ['Usage analytics', [
+      'learn-ibmi uses Microsoft Clarity to see how pages are used, for example clicks, scrolling and the pages people visit. Clarity uses cookies and session recordings, and Microsoft processes this data under the <a href="https://privacy.microsoft.com/privacystatement" rel="noopener noreferrer">Microsoft Privacy Statement</a>.',
+    ]],
+    ['Hosting', [
+      'Netlify hosts the site and, like any web host, processes technical request data such as your IP address to deliver pages and keep the service secure. See the <a href="https://www.netlify.com/privacy/" rel="noopener noreferrer">Netlify privacy policy</a>.',
+    ]],
+    ['Optional compile service', [
+      'If you connect the code lab to an IBM i compile service, your source code goes from your browser to the address you enter. learn-ibmi does not receive it.',
+    ]],
+    ['Badges for the AI track', [
+      'Badge claiming for the AI for IBM i Developer / Engineer track is being added. This section describes how it works.',
+      'Reading units and taking quizzes needs no account. Your quiz answers go to learn-ibmi’s server to be marked, and the server keeps no copy of them.',
+      'To remember the units you passed on this device, the site sets two signed cookies. They are needed for the track to work and are not used for advertising.',
+      'Claiming a badge needs a LinkedIn sign-in, which runs through Supabase. Supabase stores your account: the name, email address and profile photo link that LinkedIn shares, and your LinkedIn account identifier. The sign-in lasts only for the browser tab.',
+      'A badge records your name as LinkedIn gives it when you claim, the unit, your score and the date. Each badge has a public page that shows these details so others can check it. Your email address never appears on a badge.',
+      'Deleting your account in the track removes the account and every badge, and their public pages stop working. You can also ask for deletion by email.',
+    ]],
+    ['What learn-ibmi does not do', [
+      'It does not show ads, sell personal data or send marketing email.',
+    ]],
+  ];
+  const body = sections.map(([heading, paragraphs]) => `<section><h2>${esc(heading)}</h2>${paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join('')}</section>`).join('');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy | learn-ibmi</title><meta name="description" content="What learn-ibmi stores, where it is kept, which services process it and how to delete it."><meta name="robots" content="noindex,follow"><link rel="canonical" href="${origin}/privacy/"><style>${style}</style></head><body><main><header><nav><a href="/">learn-ibmi</a> · <a href="/topics/">All topics</a></nav><h1>Privacy</h1><p>learn-ibmi is a free IBM i learning site. This page explains what it stores, where, and how to remove it.</p><p class="meta">Last updated <time datetime="${privacyUpdated}">26 December 2026</time></p></header>${body}<footer>Questions or deletion requests: <a href="mailto:gajedertyagi.tyagi@gmail.com">gajedertyagi.tyagi@gmail.com</a>.</footer></main></body></html>`;
+};
+
 const topicDir = join(root.pathname, 'topics');
 mkdirSync(topicDir, { recursive: true });
 writeFileSync(join(topicDir, 'index.html'), topicIndexPage());
@@ -241,6 +274,9 @@ for (const blog of blogs) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'index.html'), blogPage(blog));
 }
+const privacyDir = join(root.pathname, 'privacy');
+mkdirSync(privacyDir, { recursive: true });
+writeFileSync(join(privacyDir, 'index.html'), privacyPage());
 const paths = ['', 'topics/', ...chapters.map((chapter) => `${chapter.id}/`), ...lessons.map((lesson) => `learn/${lesson.id}/`), ...['sql', 'rpgle', 'files', 'compare', 'errors', 'codes'].map((section) => `guides/sql-file-ops/${section}/`), 'blogs/', ...blogs.map((blog) => `blogs/${blog.id}/`)];
 if (blogs.some((blog) => !paths.includes(blogPath(blog).slice(1)))) {
   throw new Error('A blog page is missing from the sitemap.');
