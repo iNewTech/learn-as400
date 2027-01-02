@@ -622,23 +622,23 @@
         "variants": [
           {
             "id": "prompting-q5a",
-            "question": "OUTSTS is 10 characters and holds 'PENDINGXYZ' before this line runs. An AI conversion replaced the fixed-format line with the fully free one. What changed?",
+            "question": "OUTSTS is 10 characters and holds 'PENDINGXYZ'. An AI conversion of ORD100R replaced the fixed-format line with the fully free one and reported the two as equivalent, and the prompt had said only 'preserve behavior'. What is the lesson for the prompt?",
             "code": "Fixed format:\n     C                   MOVEL     'HOLD'        OUTSTS\n\nFully free (AI conversion):\noutSts = 'HOLD';",
             "options": [
-              "Nothing: both leave 'HOLD' followed by six blanks in OUTSTS",
-              "MOVEL left 'HOLDINGXYZ'; the assignment leaves 'HOLD' and six blanks",
-              "MOVEL left six blanks and then 'HOLD'; the assignment corrected it",
-              "The assignment fails to compile, because the literal is shorter than OUTSTS"
+              "Ask the model to confirm equivalence a second time, since a repeat pass catches padding slips",
+              "Name `MOVEL` padding as behavior to keep; 'preserve behavior' let the model define it",
+              "Lower the temperature so the model picks the most literal translation of `MOVEL`",
+              "Add a role line calling it a fixed-format expert, which makes it keep legacy padding"
             ]
           },
           {
             "id": "prompting-q5b",
-            "question": "A display file shows 'Order not found' when indicator 90 is on, and the old CHAIN set 90 in columns 71-72. What should the fixed-to-free prompt tell the model to do?",
+            "question": "An AI assistant converted the CHAIN in ORD100R and replaced the test of indicator 90 with `if %found(ORDDTL)`, dropping 90 entirely. The display file shows 'Order not found' when 90 is on. What most likely went wrong?",
             "options": [
-              "Replace 90 with an `if %found(ORDDTL)` test, since free form has no indicators",
-              "Drop indicator 90, because the display file can read `%FOUND` after a CHAIN",
-              "Rename 90 to a named indicator; the display file picks up the new name itself",
-              "Keep setting 90 from the CHAIN result, as in `*in90 = not %found(ORDDTL);`"
+              "The model hallucinated `%found`, a built-in function that fully free RPG does not actually have",
+              "Free form cannot set numbered indicators, so the model had no way to keep 90",
+              "The house-style pair retrained it to map every CHAIN indicator to `%found` and drop it",
+              "The prompt never said a screen reads 90, so the model used the usual `%found` mapping"
             ]
           }
         ]
@@ -649,22 +649,22 @@
         "variants": [
           {
             "id": "prompting-q6a",
-            "question": "You are converting the DDS for APPLIB/ORDERS to SQL DDL, and about 200 programs compiled over it should keep running without a recompile. What must the prompt insist on?",
+            "question": "You ask an AI assistant for SQL DDL from the DDS of APPLIB/ORDERS. The CREATE TABLE builds cleanly in TESTLIB and the answer ends: 'this table is equivalent to the DDS file.' About 200 programs depend on that. What should decide whether you believe it?",
             "options": [
-              "Keep RCDFMT ORDERSR and each field's name, order and attributes, then check level IDs",
-              "Add a primary key on ORDNO, so the new table has a real key the old programs can use",
-              "Let SQL name the record format after the table, which the programs treat as equal",
-              "Switch ORDNO to INTEGER for speed, since programs never check a field's data type"
+              "The model's own equivalence statement, since it had the whole DDS in its context",
+              "The clean CREATE TABLE in TESTLIB, which shows the definition was accepted as valid SQL code",
+              "`QSYS2.SYSFILES` showing the same format name and level identifier in TESTLIB and APPLIB",
+              "Running the same prompt again and getting the same DDL, which rules out a random slip"
             ]
           },
           {
             "id": "prompting-q6b",
-            "question": "The model's DDL for ORDERS is valid SQL, but it made CUSNO a nullable column, while the DDS field was not null-capable. What risk does that create for programs compiled over the DDS file?",
+            "question": "The model's DDL for ORDERS is valid SQL, but it made CUSNO a nullable column while the DDS field had no ALWNULL. The prompt said only 'keep the record format'. Why did the model produce this?",
             "options": [
-              "None, because null capability is not part of the record format at all",
-              "None, because RPG simply reads a null CUSNO as zero without complaint",
-              "The format level identifier can change, so opens can fail with CPF4131",
-              "The CREATE TABLE fails, because a DDS file can never be replaced by a table"
+              "It filled a gap the prompt left open with the usual SQL default, and said nothing",
+              "The `<dds>` tags made it treat the field attributes as data it was not allowed to use in the DDL",
+              "A lower temperature would have kept NOT NULL; the default setting randomized it",
+              "DDS is rare in its training data, so it could not read the field attributes at all"
             ]
           }
         ]
@@ -685,12 +685,12 @@
           },
           {
             "id": "prompting-q7b",
-            "question": "The same generated SQL, with unqualified table names, reads APPLIB/ORDERS in one job and TESTLIB/ORDERS in another. What should the SQL prompt have stated?",
+            "question": "A generated query with unqualified names read TESTLIB/ORDERS in Ravi's job and APPLIB/ORDERS when NIGHTLY ran it. Ravi says the model 'should have known which file we meant'. What is the real lesson?",
             "options": [
-              "The CCSID of each job, since unqualified file names are matched by encoding",
-              "The naming mode, `*SQL` or `*SYS`, and the libraries on the library list",
-              "The model's temperature, since higher values resolve names differently",
-              "The IBM i release, since only newer releases resolve unqualified names"
+              "A model trained on more Db2 for i code would have qualified the names on its own",
+              "The model cannot see your jobs; naming mode and library list are context you supply",
+              "Ask the model to run the query itself next time, so it can see which file it actually reaches",
+              "The context window was too small to hold the two library names, so one was dropped"
             ]
           }
         ]

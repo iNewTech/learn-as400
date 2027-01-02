@@ -727,12 +727,12 @@
         "variants": [
           {
             "id": "mcp-q8a",
-            "question": "How does IBM's IBM i MCP Server define a tool, and where should the IBM i password come from?",
+            "question": "A model working through IBM's IBM i MCP Server asks for the job log of 123456/DEMOUSER/NIGHTLY by calling the get_job_log tool from the unit's YAML. What does the model actually contribute to the SQL that runs?",
             "options": [
-              "SQL the model writes at run time; the password typed into the chat prompt",
-              "Reviewed SQL in a YAML file; the password from DB2i_PASS in the environment",
-              "An RPG program per tool; the password passed as a tool argument on each call",
-              "Reviewed SQL in a YAML file; the password written into each tool's statement"
+              "The whole SELECT statement, which the server checks against the YAML first",
+              "Only the job_name value, bound to the :job_name marker in reviewed SQL",
+              "The SELECT text and the row limit; the YAML only supplies the connection",
+              "A plain-language request that the server turns into SQL with its own model"
             ]
           },
           {
@@ -753,22 +753,22 @@
         "variants": [
           {
             "id": "mcp-q9a",
-            "question": "Which description matches MCPLIB?",
+            "question": "A host's model has used Meridian's get_order_status tool on IBM's server. Pointed at the MCP4i RPGLE server, which registers only get_system_info and get_library_list, it proposes tools/call with the name get_order_status. What happens?",
             "options": [
-              "IBM's Node.js server that turns reviewed SQL in YAML into tools over Mapepire",
-              "iNewTech's ten-lesson bootcamp with a single RPGLE CGI server, in source form",
-              "An RPGLE app from the MCP4i project for running many servers, still unfinished",
-              "The MCP project's official shared library of standard tool names for IBM i servers"
+              "The router runs the closest registered name, get_system_info, and returns its result",
+              "The RPG program builds a handler from the model's description and runs it as CGI",
+              "No handler runs; the caller answers JSON-RPC error -32602 for the unknown tool",
+              "The call reaches Db2 for i anyway, as long as the HTTP server's profile allows it"
             ]
           },
           {
             "id": "mcp-q9b",
-            "question": "A colleague says: \"MCP4i is just the RPG version of IBM's IBM i MCP Server.\" What is the accurate correction?",
+            "question": "Asha tests the MCP4i RPGLE server from a chat host. The model replies that it will call get_library_list and then \"add APPLIB with CHGLIBL so the order tools work\", and sends tools/call for get_library_list. What runs on IBM i?",
             "options": [
-              "Right: MCP4i is IBM's supported RPG port of that same Node server, kept in sync",
-              "Separate projects: MCP4i teaches MCP in RPGLE; IBM's runs YAML SQL tools in Node",
-              "Reversed: IBM's server began life as a Node.js port of the MCP4i RPGLE source code",
-              "Right: both share one codebase, and MCP4i just compiles it with CRTSQLRPGI"
+              "The get_library_list handler first, then CHGLIBL because the model announced it",
+              "Nothing, because a tools/call that arrives with a plan is rejected with error -32602",
+              "CHGLIBL alone, since the model's stated intention overrides the name in the call",
+              "Only the get_library_list handler; the router runs a known name and nothing else"
             ]
           }
         ]
@@ -789,12 +789,12 @@
           },
           {
             "id": "mcp-q10b",
-            "question": "Your MCP profile MCPREAD has LMTCPB(*YES). A reviewer says that makes it safe to give the profile *ALLOBJ \"just for testing\". Why is that wrong?",
+            "question": "A teammate wants to point a new MCP server at PROD straight away, with their own profile, which has *ALLOBJ, as DB2i_USER, because every tool in the YAML is marked read-only. Which response is right?",
             "options": [
-              "LMTCPB limits command lines, not SQL, and *ALLOBJ opens almost all data",
-              "LMTCPB(*YES) already blocks every SQL statement other than SELECT and WITH",
-              "It is fine on a development partition, because QAUDJRN undoes any change",
-              "It is fine as long as every tool keeps readOnlyHint set to true in the YAML"
+              "Those marks are checks inside the server; *ALLOBJ still reaches almost everything",
+              "It is fine: a tool marked readOnly cannot read beyond the rows its description promises",
+              "It is fine on PROD as long as the host shows each call for approval before it runs",
+              "The only gap is the transport; with TLS to Mapepire verified, the profile is safe enough"
             ]
           }
         ]
