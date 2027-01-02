@@ -18,6 +18,33 @@
       "id": "how-tool-calling-works",
       "heading": "How tool calling works: the model asks, your code runs",
       "summary": "The model returns a structured call; your code validates it, authorizes it, runs it and returns the result.",
+      "terms": [
+        {
+          "term": "Tool (function)",
+          "definition": "Something your code can do that the model is allowed to ask for.",
+          "example": "'Get the job log of job 123456/DEMOUSER/NIGHTLY'."
+        },
+        {
+          "term": "Tool call",
+          "definition": "The model's structured request to use a tool, with its arguments. Nothing has run yet.",
+          "example": "`get_job_log` with the job name filled in."
+        },
+        {
+          "term": "JSON Schema",
+          "definition": "A description of what inputs are allowed: names, types and limits.",
+          "example": "The job name must be text matching the qualified job pattern."
+        },
+        {
+          "term": "Validate",
+          "definition": "Check that the inputs are well formed and sensible.",
+          "example": "Reject a library name that is not on your list."
+        },
+        {
+          "term": "Authorize",
+          "definition": "Check that this user may do this action here and now.",
+          "example": "Allow job logs on DEV, refuse them on PROD."
+        }
+      ],
       "plain": "Think of a waiter in a restaurant: the waiter writes your order on a slip, but the kitchen reads the slip, checks it and decides what to cook. A tool call is that slip, and on IBM i the kitchen is your own program: the model writes 'get_order_status, order 4711' and stops, and your code checks the slip, signs on as a fixed profile such as `AIREAD`, runs the real call and hands the answer back. The model never touches IBM i itself.",
       "paragraphs": [
         "A tool is three things you write: a name, a plain-language description and a JSON Schema for its input. You send the list of tools with each request, next to the question. The model never connects to IBM i and never runs anything itself. When it decides a tool would help, it stops and replies with a structured request: the tool name and the arguments it wants, as JSON. At that moment nothing has run on IBM i. You are holding a proposal, much like a change request that nobody has approved yet.",
@@ -74,6 +101,33 @@
       "id": "design-a-tool-contract",
       "heading": "Design a narrow tool contract",
       "summary": "Name it clearly, bound its inputs and results, and make every error tell the model what to fix.",
+      "terms": [
+        {
+          "term": "Tool contract",
+          "definition": "The promise a tool makes: its name, inputs, outputs, limits and errors.",
+          "example": "`get_job_log`: one job, at most 20 messages."
+        },
+        {
+          "term": "Bounded result",
+          "definition": "An answer with a hard limit on its size, which says when it was cut.",
+          "example": "`FETCH FIRST 20 ROWS ONLY` plus a 'truncated' flag."
+        },
+        {
+          "term": "Typed error",
+          "definition": "An error with a distinct kind, so the caller knows what to do next.",
+          "example": "'denied' and 'timeout' are not the same as an empty result."
+        },
+        {
+          "term": "Timeout",
+          "definition": "The longest you will wait before giving up.",
+          "example": "A slow job log query is stopped after a set number of seconds."
+        },
+        {
+          "term": "Special authority",
+          "definition": "A system-wide IBM i power given to a profile.",
+          "example": "`*JOBCTL` lets a profile control other users’ jobs."
+        }
+      ],
       "plain": "A tool contract is like a customs form at the post office: a clear title, a few boxes with strict formats, and a clerk who refuses anything written outside the boxes. On IBM i the boxes are `job_name` or `order_no` with a pattern or a range, the clerk is your handler, and the receipt always says which partition answered and when. When the clerk cannot help, the receipt says why in a way the next person can act on: wrong format, not allowed, not visible, not supported here, or no answer in time.",
       "paragraphs": [
         "A tool contract is an API for a reader who takes every word literally, so design it like one. Use plain verb_object names in snake_case, as the MCP4i phase 1 catalog does: `get_job_status`, `list_objects`, `get_job_log`. Add a prefix such as `ibmi_` only when several servers share one host and their names could collide. The description says what the tool does, what it never does and where its limits are. Never offer `run_anything`: a tool that can do everything cannot be reviewed, approved or tested, because nobody can say what a normal call looks like.",
@@ -136,6 +190,33 @@
       "id": "ibm-i-back-ends",
       "heading": "IBM i back ends an agent can call",
       "summary": "IBM i Services in QSYS2 make the safest first back end; discover what a partition has with SERVICES_INFO.",
+      "terms": [
+        {
+          "term": "Back end",
+          "definition": "The system behind a tool that actually does the work.",
+          "example": "A `QSYS2` service on the partition."
+        },
+        {
+          "term": "PTF group level",
+          "definition": "How up to date a set of IBM fixes is on your system.",
+          "example": "A newer service may need a higher Db2 for i group level."
+        },
+        {
+          "term": "JDBC",
+          "definition": "The standard way Java programs connect to a database.",
+          "example": "The Toolbox driver reaches Db2 for i."
+        },
+        {
+          "term": "SSH",
+          "definition": "Secure Shell: an encrypted remote command line.",
+          "example": "A tool opens a PASE shell on the partition."
+        },
+        {
+          "term": "REST API",
+          "definition": "A web address that offers one operation using ordinary HTTP requests.",
+          "example": "An Integrated Web Services call that returns an order status."
+        }
+      ],
       "plain": "A back end is the door your tool uses to reach IBM i. Picture a building with several doors: a reception desk that answers fixed questions (IBM i Services in QSYS2), a side door for database traffic (Mapepire, ODBC or JDBC), a service entrance (SSH into PASE) and a counter window for one business action (an IWS REST API). Whichever door you pick, you show one badge at it: a single user profile such as `AIREAD`, and that badge decides what you can reach.",
       "paragraphs": [
         "Start with IBM i Services: SQL views, table functions and procedures in QSYS2 and SYSTOOLS that expose system information. ACTIVE_JOB_INFO, JOBLOG_INFO, HISTORY_LOG_INFO, SYSTEM_STATUS_INFO, OBJECT_STATISTICS, AUTHORITY_COLLECTION and PTF views such as PTF_INFO answer most of what a support shift asks. They make the safest first back end because each one is a fixed, documented interface that applies IBM i's own authority checks, and a read through one returns rows your code can cap.",
@@ -186,6 +267,28 @@
       "id": "business-actions-as-tools",
       "heading": "Wrap business actions, don't expose raw SQL",
       "summary": "Expose GET_ORDER_STATUS as a procedure or REST API instead of letting the model write SQL against ORDERS.",
+      "terms": [
+        {
+          "term": "Business action",
+          "definition": "One meaningful task in business terms, not a raw query.",
+          "example": "'Get the status of order 123456'."
+        },
+        {
+          "term": "Stored procedure",
+          "definition": "A named routine that the database runs when called.",
+          "example": "`GET_ORDER_STATUS` calling the RPG program `GETORDSTS`."
+        },
+        {
+          "term": "Adopted authority",
+          "definition": "A program runs with its owner's authority in addition to the caller's.",
+          "example": "`USRPRF(*OWNER)` lets `AIREAD` get a status without direct access to `ORDERS`."
+        },
+        {
+          "term": "Commitment control",
+          "definition": "Database changes that all succeed together or are all undone.",
+          "example": "A hold order update that can be rolled back."
+        }
+      ],
       "plain": "Imagine a bank teller: you do not hand customers the keys to the vault and let them find their own money; they fill in one slip and the teller, who knows the rules, does the rest. A `run_sql` tool is handing the vault keys to the IBM i database: the model writes new, untested SQL against `ORDERS` every time. A stored procedure such as `GET_ORDER_STATUS` is the teller: one fixed action, one parameter, written and tested once, and the agent profile never needs to open the file at all.",
       "paragraphs": [
         "The tempting shortcut is a `run_sql` tool and a model that writes its own SELECTs against APPLIB/ORDERS. Every call is then new, untested SQL. The model guesses column names and joins, it cannot know your business rules (which status codes mean on hold, whether canceled orders count), and nobody reviewed the statement before it ran. Auditing means reading whatever it wrote, one call at a time, and a statement that merely looks like a read can reach far more than you meant, as the next section shows.",
@@ -256,6 +359,23 @@
       "id": "risk-tiers",
       "heading": "Rank every tool by risk",
       "summary": "Read-only services first, narrow procedures next, and CL or free-form SQL only on a test partition with approval.",
+      "terms": [
+        {
+          "term": "Risk tier",
+          "definition": "A level that says how dangerous a tool is and what checks it needs.",
+          "example": "Read-only query is Tier 1; running CL is Tier 3."
+        },
+        {
+          "term": "QCMDEXC",
+          "definition": "A `QSYS2` routine that runs a CL command from SQL.",
+          "example": "It can run any command the profile is allowed to run."
+        },
+        {
+          "term": "Free-form SQL",
+          "definition": "SQL written on the spot by the model rather than reviewed beforehand.",
+          "example": "A model-written query against `APPLIB/ORDERS`."
+        }
+      ],
       "plain": "Think of a ladder leaning against a house: the bottom rung is safe to stand on, but the top rung needs a second person holding the ladder. Tools on IBM i are the same: reading a job log through an IBM i Service is the bottom rung, a narrow procedure that changes one order is the middle rung where someone approves each write, and `QCMDEXC` or free-form SQL is the top rung. One call there can run any command the profile allows, so it stays on DEV with a person approving every call.",
       "paragraphs": [
         "Put every tool on a rung of a risk ladder before it ships, and attach the controls that rung demands. Tier 1 is read-only SELECTs over IBM i Services and views, the default for an agent. Tier 2 is narrow, parameterized procedures such as GET_ORDER_STATUS or HOLD_ORDER that run with adopted authority; the ones that write, like HOLD_ORDER, also use commitment control, need a person's approval before the call and a check afterward that the change really happened. Tier 3 is CL through QSYS2.QCMDEXC or free-form SQL. It runs only on a test partition, and a person approves every single call. Record each tool's tier in its review notes, so the approval rule travels with the tool when someone copies it to another partition.",
@@ -317,6 +437,28 @@
       "id": "a-bounded-tool-in-practice",
       "heading": "A bounded tool in practice: the compile companion",
       "summary": "Fixed command templates, size and time limits, and a human confirmation make a tool safe enough to call.",
+      "terms": [
+        {
+          "term": "Command template",
+          "definition": "A fixed command with only a few safe blanks to fill.",
+          "example": "The compile companion builds `CRTRPGMOD` itself; you only send source."
+        },
+        {
+          "term": "Bearer token",
+          "definition": "A secret string that grants access to whoever holds it.",
+          "example": "Every compile request must carry one, and it expires."
+        },
+        {
+          "term": "Hash",
+          "definition": "A one-way fingerprint of a value.",
+          "example": "The service keeps the SHA-256 hash of the token, not the token."
+        },
+        {
+          "term": "Module",
+          "definition": "Compiled code that still has to be bound into a program before it can run.",
+          "example": "The companion compiles a module and deletes it afterwards."
+        }
+      ],
       "plain": "A bounded tool is like a vending machine: you can press one of a few buttons and get one of a few things, but you cannot reach inside or change the price. The compile companion is that machine for IBM i: it takes source text and one of three kinds, builds a module with a fixed command in a scratch library, and returns the listing. No model sits inside it, and a person presses the button to approve each compile. An agent may ask for the compile, but it cannot pass a command, a library or an option.",
       "paragraphs": [
         "This site has a real example in its own repository: the IBM i compile companion in the `ibmi-compile-agent` folder. An administrator installs it on a development partition and runs it under Node.js in PASE, with a dedicated, restricted profile as its setup guide asks. The Code Lab sends it RPGLE, SQL RPGLE or CLLE source, and it compiles a module and returns the compiler messages and the listing. Despite its folder name, it is a bounded tool, not an AI agent: there is no model inside, and it decides nothing. It is exactly the kind of tool an agent could call.",

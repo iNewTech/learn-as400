@@ -573,6 +573,54 @@
   font-size: 16px;
   line-height: 1.65;
 }
+.ai-track :is(.ai-terms, .ai-glossary) {
+  max-width: 72ch;
+  margin: 18px 0;
+  padding: 14px 18px;
+  border: 1px solid #bfe3d3;
+  border-radius: 12px;
+  background: #f2faf6;
+}
+.ai-track .blog-section .ai-terms-kicker {
+  margin: 0 0 6px;
+  color: #0f6e56;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ai-track .ai-glossary summary {
+  display: list-item;
+  list-style: disclosure-closed inside;
+  color: #0f6e56;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ai-track .ai-glossary[open] summary {
+  list-style-type: disclosure-open;
+}
+.ai-track :is(.ai-terms, .ai-glossary) dl {
+  margin: 0;
+}
+.ai-track :is(.ai-terms, .ai-glossary) dl div {
+  padding: 8px 0;
+  border-top: 1px solid #d5ece2;
+}
+.ai-track :is(.ai-terms, .ai-glossary) dt {
+  color: var(--ai-navy);
+  font-weight: 700;
+}
+.ai-track :is(.ai-terms, .ai-glossary) dd {
+  margin: 2px 0 0;
+  color: #22324a;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.ai-track .ai-term-example {
+  display: block;
+  margin-top: 3px;
+  color: #3f5a52;
+}
 .ai-compare {
   margin: 24px 0;
   min-width: 0;

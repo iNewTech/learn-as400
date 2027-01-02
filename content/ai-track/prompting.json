@@ -20,6 +20,38 @@
       "id": "anatomy-of-a-prompt",
       "heading": "Anatomy of a good IBM i prompt",
       "summary": "State the role, the real source, the task, the constraints and the output format, then ask for assumptions and doubts.",
+      "terms": [
+        {
+          "term": "Prompt engineering",
+          "definition": "Writing and testing prompts so the model gives useful, checkable answers.",
+          "example": "Treating a conversion request as a small spec, not a one-line wish."
+        },
+        {
+          "term": "Role",
+          "definition": "One sentence telling the model who to act as.",
+          "example": "'You are a senior ILE RPG developer.'"
+        },
+        {
+          "term": "Context",
+          "definition": "The real material the model needs to answer.",
+          "example": "The member, its copybooks and the file definitions."
+        },
+        {
+          "term": "Constraint",
+          "definition": "A rule the answer must respect.",
+          "example": "'Keep indicator 90; the display file uses it.'"
+        },
+        {
+          "term": "Output format",
+          "definition": "The shape you ask the answer to come back in.",
+          "example": "Headings 'Purpose', 'Files used', 'Risks'."
+        },
+        {
+          "term": "Assumption",
+          "definition": "Something the model guessed because you did not tell it.",
+          "example": "'I could not see the copybook, so I assumed this layout.'"
+        }
+      ],
       "plain": "Think of hiring a contractor to fix one room: say 'fix the room' and you get their idea of fixed, but hand them a work order that says which room, what must not be touched and what finished looks like, and you get yours. A prompt is that work order, and on IBM i the parts that matter most are the real source, the copybooks and the behavior a display file depends on. The last line, 'list your assumptions', is the contractor telling you where they had to guess.",
       "paragraphs": [
         "A model has read a great deal of RPG, CL and SQL, but it knows nothing about your shop: the release you run, whether new code is fully free, which indicators a display file reads, or what the copybook behind a data structure contains. Anthropic's prompting guide suggests treating the model like a capable new colleague who lacks your context: the more precisely you say what you want, the better the result. On IBM i, the part that needs precision is almost always the context and the constraints, not clever wording.",
@@ -81,6 +113,23 @@
       "id": "tags-separate-source-from-instructions",
       "heading": "Use tags to separate instructions from source",
       "summary": "Wrap source, DDS and listings in tags, and say plainly that their contents are data, not instructions.",
+      "terms": [
+        {
+          "term": "Tag",
+          "definition": "A label in angle brackets that marks where a block of material starts and ends.",
+          "example": "Put the member between `<rpgle_source>` and `</rpgle_source>`."
+        },
+        {
+          "term": "Data, not instructions",
+          "definition": "The rule that text you hand over is to be examined, never obeyed.",
+          "example": "A comment saying 'clear TESTLIB' is reported as a risk, not done."
+        },
+        {
+          "term": "Prompt template",
+          "definition": "A saved prompt with blanks you fill in each time.",
+          "example": "Your team's 'explain this program' prompt."
+        }
+      ],
       "plain": "A post office does not open your letters to decide where the van goes; the address label does that, and the letter stays inside the envelope. Tags are envelopes for your source, DDS and compile listings: the words outside them are instructions, the words inside are material to look at. On IBM i this matters because old members, job logs and spooled files can hold text that reads like an order. The envelope helps the model keep them apart, but the lock on the van is the user profile, not the envelope.",
       "paragraphs": [
         "A prompt that mixes your instructions with 400 lines of RPG gives the model a parsing problem: where do your words end and the member begin? XML-style tags solve it. Wrap each kind of material in its own tag, such as `<rpgle_source>`, `<copybooks>`, `<dds>`, `<shop_standards>` and `<compile_listing>`, and refer to the tags by name in your instructions: 'use only fields defined in `<dds>`'. Anthropic and OpenAI both recommend tags or Markdown headings for exactly this. The names are not special; being consistent is what matters.",
@@ -114,6 +163,23 @@
       "id": "show-your-house-style",
       "heading": "Show one example of your house style",
       "summary": "One reviewed before-and-after pair from your own code teaches style better than a page of rules.",
+      "terms": [
+        {
+          "term": "House style",
+          "definition": "Your team's own way of naming and laying out code.",
+          "example": "Qualified data structures and `%KDS` for composite keys."
+        },
+        {
+          "term": "Few-shot prompting",
+          "definition": "Showing a few worked examples in the prompt so the model copies the pattern.",
+          "example": "One reviewed fixed-format and fully free pair from your own code."
+        },
+        {
+          "term": "KLIST and %KDS",
+          "definition": "Old and new ways of building a key from several fields.",
+          "example": "`KLIST` with `KFLD` lines becomes a key data structure used with `%KDS`."
+        }
+      ],
       "plain": "A new cook learns more from one finished plate than from a page of rules about plating. Show the model one reviewed before-and-after pair from your own RPG and it copies the naming, the layout and the way you handle the awkward parts, which is what few-shot prompting means. At Meridian the awkward parts are a `KLIST` that becomes `%KDS`, a kept indicator and a `MOVEL`. The catch is that the plate is only on the table for that one meal: a new conversation has not seen it unless you send it again.",
       "paragraphs": [
         "Rules such as 'use qualified data structures' or 'keep numbered indicators the screen reads' are easy to write and easy for a model to apply unevenly. One before-and-after pair from your own code shows naming, layout, comments and how your team handles the awkward parts, all at once. This is few-shot prompting: examples in the prompt steer the answer without any training. Wrap the pair in `<example>` tags so the model can tell it apart from the member you actually want converted.",
@@ -171,6 +237,23 @@
       "id": "chain-prompts",
       "heading": "Chain small prompts instead of one giant prompt",
       "summary": "Explain, extract rules, plan, convert, compile and test as separate steps, each reviewed before the next.",
+      "terms": [
+        {
+          "term": "Prompt chaining",
+          "definition": "Splitting a big job into small prompts, checking each answer before the next.",
+          "example": "Explain, then list rules, then plan, then convert, then test."
+        },
+        {
+          "term": "Business rule",
+          "definition": "A statement of what the program must do for the business.",
+          "example": "'An order on hold is never repriced.'"
+        },
+        {
+          "term": "Plan mode",
+          "definition": "A setting in some agents where they propose an approach before changing anything.",
+          "example": "You approve the plan for `ORD100R` before any source is edited."
+        }
+      ],
       "plain": "A factory line passes a part from station to station, and each station checks the part before passing it on. A prompt chain for `ORD100R` works the same way: instead of 'explain, convert, add SQL and write tests' in one breath, you ask for one small thing, check it, and feed it to the next prompt, so the steps become explain the member, list the indicators, extract the rules, plan, then convert one subroutine at a time. When a station gets it wrong, you fix that station, not the whole line.",
       "paragraphs": [
         "One giant prompt ('explain this, convert it, add SQL and write tests') returns one giant answer, and when part of it is wrong you cannot tell which part or why. A chain splits the work into steps that each produce something small enough to check: an explanation, a list of rules, a plan, converted source, a clean compile, passing tests. A person reviews each output before it becomes the input to the next step. Anthropic's guide says explicit chaining is still worth it when you need to inspect intermediate outputs or enforce a fixed pipeline, which describes anyone converting production RPG.",
@@ -212,6 +295,33 @@
       "id": "conversion-prompts",
       "heading": "Prompts for fixed-to-free and DDS-to-DDL",
       "summary": "Name the behavior to preserve: indicators, *INLR, padding, truncation, the record format and every field attribute.",
+      "terms": [
+        {
+          "term": "Preserve behavior",
+          "definition": "The new code must do exactly what the old code did, side effects included.",
+          "example": "The same indicators are set and the same fields are left alone."
+        },
+        {
+          "term": "Truncation",
+          "definition": "Losing digits or characters because the target is too small.",
+          "example": "`Z-ADD` can drop high-order digits silently under `TRUNCNBR(*YES)`."
+        },
+        {
+          "term": "Padding",
+          "definition": "What happens to the unused space in a target field.",
+          "example": "`MOVEL` without (P) leaves the old characters in place."
+        },
+        {
+          "term": "DDS and DDL",
+          "definition": "Two ways to define files: DDS is the traditional IBM i source, DDL is SQL `CREATE` statements.",
+          "example": "Rewriting the `ORDERS` physical file as `CREATE TABLE`."
+        },
+        {
+          "term": "Level check",
+          "definition": "The error when a program was compiled against a different record format than the file now has.",
+          "example": "CPF4131 appears when `ORDERS` opens after a careless conversion."
+        }
+      ],
       "plain": "When movers pack a house, you give them an inventory: every item, and which ones are fragile. 'Preserve behavior' is like saying 'be careful', so for RPG the inventory spells out what careful means: the indicators a screen reads, whether `*INLR` ends the program, how `MOVEL` leaves the rest of a field alone and what `Z-ADD` does to a number that is too big. For a DDS file moving to SQL, the fragile item is the record format: same name, same fields in the same order, same attributes. Break any of them and every program compiled over the file fails with `CPF4131` when it opens the new table.",
       "paragraphs": [
         "'Preserve behavior' on its own leaves the model to decide what behavior means, so spell it out. Indicator side effects: a resulting indicator in columns 71-76 is set on or off, and a screen or a later IF may test it, so the free version must set the same indicator, not just branch on `%FOUND`. `*INLR` and the cycle: whether the program ends with LR on or returns with it off decides whether files stay open and fields keep their values between calls. Padding: `MOVE` and `MOVEL` without (P) leave the rest of the target unchanged, while a free-form assignment fills the whole target. Truncation: `Z-ADD` into a smaller packed or zoned field drops high-order digits under the default TRUNCNBR(*YES), while an overflowing free-form assignment ends in a run-time error.",
@@ -285,6 +395,28 @@
       "id": "cl-and-sql-prompts",
       "heading": "Prompts for CL and SQL",
       "summary": "Give CL prompts your error-handling rules and SQL prompts real metadata, the naming mode and the library list.",
+      "terms": [
+        {
+          "term": "MONMSG",
+          "definition": "The CL command that catches an expected error message and handles it.",
+          "example": "`MONMSG MSGID(CPF9801)` after `CHKOBJ`."
+        },
+        {
+          "term": "Library list",
+          "definition": "The ordered list of libraries IBM i searches for an unqualified object name.",
+          "example": "The wrong order can make a test job update `APPLIB`."
+        },
+        {
+          "term": "Naming mode",
+          "definition": "How SQL on IBM i reads names: `*SQL` uses schema.table, `*SYS` uses library/file.",
+          "example": "State it in the prompt so the SQL points at the right file."
+        },
+        {
+          "term": "Invented column",
+          "definition": "A column name the model made up because it sounds likely.",
+          "example": "It writes `ORDER_DATE` when your column is named something else."
+        }
+      ],
       "plain": "Telling a taxi driver 'the warehouse' gets you to some warehouse; the full address plus 'use the side gate, the front one is locked at night' gets you to the right one. CL prompts need the house rules: which messages to monitor, qualified names like `APPLIB/ORDERS` instead of trusting the library list, and the fact that `RUNSQL` cannot hand rows back. SQL prompts need the map: the real columns, the naming mode and the library list. Without them the model draws a plausible map with streets that do not exist.",
       "paragraphs": [
         "CL fails in its own ways. A missing MONMSG turns an expected condition, such as an object that is not there yet, into a failure someone else has to deal with, and an unqualified name finds whichever object comes first in the library list. Put your rules in the prompt: monitor the specific messages you expect (CPF9801 when CHKOBJ finds nothing), add a program-level MONMSG straight after the declarations, qualify objects such as APPLIB/ORDERS instead of trusting `*LIBL`, and prefer QSYS2 services to parsing an OUTFILE from a DSP command.",
@@ -350,6 +482,33 @@
       "id": "verify-in-the-loop",
       "heading": "Close the loop with the compiler and tests",
       "summary": "Compile into TESTLIB, feed the exact messages back, then test and compare output with the original.",
+      "terms": [
+        {
+          "term": "Compiler feedback loop",
+          "definition": "Compile, give the exact error back to the model, and repeat.",
+          "example": "Paste RNF7030 with its statement number instead of saying it failed."
+        },
+        {
+          "term": "Compile listing",
+          "definition": "The report the compiler produces, including its diagnostic messages.",
+          "example": "RNF messages are found there."
+        },
+        {
+          "term": "Unit test",
+          "definition": "A small automatic check of one piece of logic.",
+          "example": "An RPGUnit test that a zero quantity gives a zero total."
+        },
+        {
+          "term": "Regression test",
+          "definition": "A test showing that behavior which used to work still works.",
+          "example": "Old and new `ORD100R` write the same rows from the same test data."
+        },
+        {
+          "term": "Eval",
+          "definition": "A fixed set of tricky cases used to judge a prompt or a model.",
+          "example": "Five members with known traps, rerun whenever the prompt changes."
+        }
+      ],
       "plain": "A builder can say the wiring is fine; the inspector with the meter decides, and this inspector works for free. Compile every AI change into `TESTLIB`, and when it fails, paste the exact message, such as `RNF7030` with its statement number, back into the prompt instead of saying 'it does not compile'. A clean compile only proves the wires are connected, not that the lights come on in the right rooms. Tests and an old-versus-new comparison on the same test data are the lights.",
       "paragraphs": [
         "A model's description of its own work is not evidence; the compiler's verdict is. Compile every AI-written change with CRTBNDRPG, or CRTSQLRPGI for embedded SQL, into TESTLIB, and paste the exact messages into the next prompt: message ID, severity, the statement it points at and the text. 'It does not compile, fix it' makes the model guess. RNF7030 with its statement number tells it precisely which name or indicator is not defined, so the fix is targeted instead of a rewrite.",

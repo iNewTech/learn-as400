@@ -20,6 +20,28 @@
       "id": "three-layers-of-knowledge",
       "heading": "Three layers of knowledge an agent can use",
       "summary": "Always-on instructions, on-demand skills and retrieved knowledge each solve a different problem.",
+      "terms": [
+        {
+          "term": "Always-on instructions",
+          "definition": "Notes the agent reads at the start of every session.",
+          "example": "'Compile into `TESTLIB`' written in `AGENTS.md`."
+        },
+        {
+          "term": "Skill",
+          "definition": "A folder of instructions the agent opens only when the task calls for it.",
+          "example": "A fixed-to-free conversion skill."
+        },
+        {
+          "term": "Retrieved knowledge",
+          "definition": "Facts fetched at the moment they are needed.",
+          "example": "Looking up the columns of `ORDERS` in `QSYS2.SYSCOLUMNS2`."
+        },
+        {
+          "term": "MCP",
+          "definition": "Model Context Protocol: a standard way to connect AI apps to tools and data.",
+          "example": "One IBM i tool server usable from several editors."
+        }
+      ],
       "plain": "Think of a new temp worker at a warehouse. You pin a one-page sheet on the wall for things they need every day, keep binders on a shelf they open only for a specific job, and tell them to check the computer for today's stock counts. An agent on IBM i learns the same three ways: the library list goes on the wall sheet (`AGENTS.md`), the compile-and-test procedure goes in a binder (`SKILL.md`), and the columns of `ORDERS` come from `QSYS2.SYSCOLUMNS2` the moment they are needed.",
       "paragraphs": [
         "A coding agent arrives with general knowledge of RPG, CL and SQL, and none of yours. It does not know that your shop compiles into TESTLIB, that ORDERS uses record format ORDERSR, or that nobody runs CLRPFM against APPLIB. Every fact it needs about your system has to reach its context window somehow, and that window is a budget: whatever you load competes with the task itself. So the real design question is not only what the agent should know, but when it should know it.",
@@ -61,6 +83,33 @@
       "id": "agents-md-for-an-ibm-i-repo",
       "heading": "AGENTS.md for an IBM i repo",
       "summary": "Keep it short: a map of builds, libraries, standards and hard rules, not a manual.",
+      "terms": [
+        {
+          "term": "Repository (repo)",
+          "definition": "The folder of source that Git tracks, with its history.",
+          "example": "Your RPG, CL and DDS members exported as files."
+        },
+        {
+          "term": "AGENTS.md",
+          "definition": "A plain Markdown file of working instructions for coding agents: a 'README for agents'.",
+          "example": "It gives the build command, library list and hard rules."
+        },
+        {
+          "term": "CLAUDE.md",
+          "definition": "Claude Code's own instruction file.",
+          "example": "It can pull in your `AGENTS.md` with an import line."
+        },
+        {
+          "term": "TOBi",
+          "definition": "An open-source build tool for IBM i, run with `makei`.",
+          "example": "`AGENTS.md` can tell the agent to build with `makei build`."
+        },
+        {
+          "term": "Precedence",
+          "definition": "Which instruction wins when two apply.",
+          "example": "The `AGENTS.md` nearest the file being edited beats the root one."
+        }
+      ],
       "plain": "A good hotel leaves a one-page card in the room: wifi, breakfast time, fire exits. It does not leave the staff manual. `AGENTS.md` is that card for a coding agent working in your IBM i repo: how to compile, that objects go to `TESTLIB`, what is on the library list, and what must never run. The card nearest the code wins, and what you say in chat beats any card, which is why the hard rules also need something behind them.",
       "paragraphs": [
         "`AGENTS.md` is an open convention, a 'README for agents': a plain Markdown file in your repository that tells coding agents how to work on the project. There are no required fields or headings. It is stewarded by the Agentic AI Foundation under the Linux Foundation, and many agents read it, including OpenAI's Codex and IBM Bob, which loads it by default next to its own `.bob/rules` folders. Claude Code reads `CLAUDE.md`; recent versions also read `AGENTS.md` when a project has no `CLAUDE.md`, and a `CLAUDE.md` can pull it in with an `@AGENTS.md` import.",
@@ -116,6 +165,28 @@
       "id": "skill-md-anatomy",
       "heading": "SKILL.md: a folder the agent opens only when needed",
       "summary": "Only the name and description load at start; the body and files load on demand.",
+      "terms": [
+        {
+          "term": "SKILL.md",
+          "definition": "The main file of a skill: a short header, then step-by-step instructions.",
+          "example": "`rpgle-fixed-to-free/SKILL.md`."
+        },
+        {
+          "term": "Front matter (YAML)",
+          "definition": "The small block of settings at the top of a file.",
+          "example": "`name:` and `description:` lines."
+        },
+        {
+          "term": "Progressive disclosure",
+          "definition": "Loading only a short summary first, and the details when needed.",
+          "example": "The agent sees the skill description at startup and reads the steps only for a conversion."
+        },
+        {
+          "term": "Trigger description",
+          "definition": "The few lines the agent uses to decide whether a skill fits.",
+          "example": "'Use when asked to modernize fixed-format RPG.'"
+        }
+      ],
       "plain": "A library index card tells you a book's title and what it is about; you pull the book off the shelf only when you need it. A `SKILL.md` folder is the book, and its front matter (`name` and `description`) is the card. At startup the agent reads only the cards, so a card that says, in IBM i words, what the skill does and when to use it is the difference between a skill that gets opened and one that gathers dust.",
       "paragraphs": [
         "A skill is a folder with a `SKILL.md` file in it, plus whatever the task needs: `scripts/` for code the agent can run, `references/` for longer documentation and `assets/` for templates or data. The format is an open specification at agentskills.io, which Anthropic published as an open standard, so one folder can work across the agents that support it. `SKILL.md` starts with YAML front matter and continues with plain Markdown instructions, and the body has no required format: write whatever helps the agent do the task.",
@@ -158,6 +229,28 @@
       "id": "an-ibm-i-skill-in-practice",
       "heading": "Read a real IBM i skill",
       "summary": "IBM's tool-builder skill shows the pattern: understand, discover, prototype the SQL, write YAML, validate, hand off.",
+      "terms": [
+        {
+          "term": "Prototype",
+          "definition": "A quick, small trial before building the real thing.",
+          "example": "Run the query with test values and `FETCH FIRST 5 ROWS ONLY`."
+        },
+        {
+          "term": "Parameter marker",
+          "definition": "A named placeholder in SQL that receives a value safely.",
+          "example": "`:job_name` instead of gluing the job name into the statement."
+        },
+        {
+          "term": "Validator",
+          "definition": "A script that checks a file follows the required shape.",
+          "example": "It rejects a tool YAML with a missing field."
+        },
+        {
+          "term": "IBM i Services",
+          "definition": "SQL views and functions that report system information.",
+          "example": "`QSYS2.JOBLOG_INFO` returns job log messages as rows."
+        }
+      ],
       "plain": "Before you write your first recipe, you read one from a good cook. IBM's `ibmi-mcp-tool-builder` skill is that recipe for IBM i: understand the question, discover the right `QSYS2` service, prototype the SQL, write the YAML, validate, hand off. Copy its habits into your own skills: bind every input as a `:param_name`, stay read-only by default, and check what authority a `QSYS2` query really needs before a profile gets it.",
       "paragraphs": [
         "IBM ships a working example in the IBM i MCP Server repository: `skills/ibmi-mcp-tool-builder`. It guides an agent through building YAML-defined SQL tools for that server, and its folder follows the open layout exactly: `SKILL.md`, a validator in `scripts/validate-tools.mjs`, the tool JSON schema in `assets/` and a field reference in `references/yaml-reference.md`. Its description names the product, the task and the triggers (create, edit, review, test or validate a tool), which is the pattern from the previous section. Read it alongside this page; tool design is [Unit 5](/ai-for-ibm-i/tools/) and the server itself is [Unit 6](/ai-for-ibm-i/mcp/).",
@@ -210,6 +303,28 @@
       "id": "context-engineering",
       "heading": "Context engineering: keep the agent's desk clear",
       "summary": "Fetch facts just in time, compact long sessions, keep notes, and split big jobs.",
+      "terms": [
+        {
+          "term": "Context engineering",
+          "definition": "Choosing what goes into the model's window, and when.",
+          "example": "Give the agent one file definition, not a whole library."
+        },
+        {
+          "term": "Just-in-time retrieval",
+          "definition": "Fetching a fact only at the moment it is needed.",
+          "example": "Reading `ORDERS` columns when the agent reaches the `CHAIN`."
+        },
+        {
+          "term": "Compaction",
+          "definition": "Summarizing a long session so there is room to continue.",
+          "example": "Old compile output is dropped; the decisions are kept."
+        },
+        {
+          "term": "Subagent",
+          "definition": "A helper agent with its own fresh context that reports back a summary.",
+          "example": "One per group of members during a big conversion."
+        }
+      ],
       "plain": "A desk with every folder from the filing cabinet piled on it is a desk you cannot work at. The agent's context window is that desk. Instead of pasting every file definition in `APPLIB` up front, give the agent a member name, a library and a read-only way to ask `QSYS2.SYSCOLUMNS2` when it reaches the `CHAIN`, and keep a short `PROGRESS.md` for the decisions the system cannot tell it.",
       "paragraphs": [
         "Anthropic describes context engineering as curating and maintaining the best set of tokens for the model, and its central warning is that context is a finite resource with diminishing returns: as the window fills, the model gets worse at recalling what is in it. On IBM i this bites quickly. One library can hold hundreds of members and files, and pasting the DDL for a few dozen wide files can use a large share of the window before the agent has read a line of the program it is meant to change.",
@@ -274,6 +389,33 @@
       "id": "rag-over-ibm-i-sources",
       "heading": "RAG over RPG source, DDS and runbooks",
       "summary": "Chunk by procedure, add context to each chunk, and mix keyword with semantic search.",
+      "terms": [
+        {
+          "term": "Indexing",
+          "definition": "Preparing documents so they can be searched quickly.",
+          "example": "Cutting source and runbooks into chunks and storing them."
+        },
+        {
+          "term": "Chunking",
+          "definition": "Splitting material into sensible pieces.",
+          "example": "One chunk per subroutine, `BEGSR` to `ENDSR`."
+        },
+        {
+          "term": "Keyword search (BM25)",
+          "definition": "Search that scores exact word matches.",
+          "example": "Finds the member that mentions `ORDNO`."
+        },
+        {
+          "term": "Semantic search",
+          "definition": "Search by meaning, using embeddings.",
+          "example": "'Where do we calculate discounts?'"
+        },
+        {
+          "term": "Prompt caching",
+          "definition": "The provider reuses text it has already processed, which saves time and money.",
+          "example": "The same application manual sent with every question."
+        }
+      ],
       "plain": "A good index at the back of a book lists where each topic is, not every sentence. RAG builds that index over your RPG, DDS and runbooks and puts only the matching pieces in the prompt. Cut the source at its natural seams (one procedure or subroutine of `ORD100R` per chunk), label each piece with its member and files, and search by exact words as well as by meaning, so `ORDNO` and a message id are found and not just the general idea.",
       "paragraphs": [
         "Retrieval-augmented generation (RAG), introduced in [Unit 2](/ai-for-ibm-i/generative-ai/), finds the few pieces of text that answer a question and puts only those in the prompt. Index what explains your system: column and field text, DDS and copybooks, message files, runbooks, incident notes and the IBM documentation you rely on. Check first whether you need it at all. Anthropic's guidance is that a knowledge base under about 200,000 tokens (roughly 500 pages) can simply go into the prompt, with prompt caching to keep it fast and affordable. One application's runbooks might fit; a 30-year source library will not.",
@@ -336,6 +478,28 @@
       "id": "guidance-not-enforcement",
       "heading": "Skills guide; they do not enforce",
       "summary": "A skill is advice the agent may follow; enforcement lives in the tools, approvals and IBM i authority.",
+      "terms": [
+        {
+          "term": "Approval",
+          "definition": "A person says yes before an action runs.",
+          "example": "You confirm before a CL command is executed."
+        },
+        {
+          "term": "Object authority",
+          "definition": "The IBM i permissions on a file, program or other object.",
+          "example": "`*USE` on `APPLIB/ORDERS` lets `AIREAD` read it but not clear it."
+        },
+        {
+          "term": "Exit program",
+          "definition": "Your own program that IBM i calls at set points to allow or refuse a request.",
+          "example": "Refusing certain remote commands."
+        },
+        {
+          "term": "Audit journal (QAUDJRN)",
+          "definition": "IBM i's security log.",
+          "example": "An authority failure is recorded as an AF entry when auditing is on."
+        }
+      ],
       "plain": "A sign that says Staff Only stops honest people; a locked door stops everyone. Skills and `AGENTS.md` are the sign. The IBM i authority of the profile the agent signs on with is the lock: if `AIREAD` holds only `*USE` on `APPLIB/ORDERS`, a `CLRPFM` fails whether it arrives from the shell, an SQL tool or an MCP server, and with `*AUTFAIL` auditing on, `QAUDJRN` tells you someone tried.",
       "paragraphs": [
         "Everything in this unit so far is text the model reads. 'Never run CLRPFM on APPLIB files' in a `SKILL.md` or `AGENTS.md` makes a mistake less likely, and that is worth having, but the model can still misread it, lose it in a long session, or be talked out of it: an explicit chat request overrides `AGENTS.md`. Claude Code's documentation says it plainly: instruction files are context, not enforced configuration.",

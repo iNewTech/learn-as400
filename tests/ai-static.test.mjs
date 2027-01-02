@@ -41,6 +41,7 @@ function fixtureUnit(meta) {
   sections[3].diagram = { type: 'loop', label: `GATED-DIAGRAM-${id}`, nodes: ['Edit: the source', 'Compile: CRTBNDRPG', 'Test: in TESTLIB'] };
   sections[4].ibmiLens = { title: `GATED-LENS-${id}`, text: 'Run agents against TESTLIB on the DEV partition.' };
   Object.assign(sections[5], { callout: { label: 'Watch out', text: `GATED-CALLOUT-${id}` }, links: [{ label: `GATED-LINK-${id}`, url: 'https://www.ibm.com/docs/en/i/7.5' }, { label: 'RPG learning path', url: '/learn/rpg-development/' }] });
+  sections[0].terms = [{ term: `GATED-TERM-${id}`, definition: 'A **small** step.', example: 'Compile `ORD100R`.' }];
   sections[0].plain = `GATED-PLAIN-${id}: an agent does the work; a chat window only talks.`;
   sections[0].caseStudy = { label: 'At Meridian: the first run', paragraphs: [`GATED-CASESTUDY-${id} on \`ORD100R\`.`], flow: ['Ask: explain ORD100R', 'Read: the agent opens the member'], flowLabel: 'The first loop at Meridian', code: 'DSPOBJD OBJ(APPLIB/ORD100R) OBJTYPE(*PGM)', codeLabel: 'CL' };
   return {
@@ -94,11 +95,13 @@ test('the hub lists every published unit, the capstone and a quiet Part 2 note',
 
 test('the first unit renders in full and links to its quiz in the interactive track', () => {
   const html = unitPage(firstUnit);
-  for (const marker of ['INTRO', 'CASE', 'PLAIN', 'BODY', 'CODE', 'NOTE', 'COMPARE', 'FLOW', 'DIAGRAM', 'LENS', 'CALLOUT', 'CASESTUDY', 'LINK', 'TAKEAWAY', 'TRY', 'DEEPER', 'HINGLISH']) {
+  for (const marker of ['INTRO', 'CASE', 'TERM', 'PLAIN', 'BODY', 'CODE', 'NOTE', 'COMPARE', 'FLOW', 'DIAGRAM', 'LENS', 'CALLOUT', 'CASESTUDY', 'LINK', 'TAKEAWAY', 'TRY', 'DEEPER', 'HINGLISH']) {
     assert.ok(html.includes(`GATED-${marker}-${firstUnit.id}`), `Unit 1 shows its ${marker.toLowerCase()}`);
   }
   const unit = fixtureUnit(firstUnit);
   assert.ok(html.indexOf('GATED-INTRO') < html.indexOf('<section class="ai-case-intro" id="case-study">') && html.indexOf('id="case-study"') < html.indexOf(`<h2 id="${unit.sections[0].id}">`), 'the case study card sits between the intro and the first section');
+  assert.ok(html.includes('<aside class="ai-terms"><p class="ai-terms-kicker">Key terms</p><dl>'), 'a section lists its key terms');
+  assert.ok(html.includes('<summary>All key terms in this unit (1)</summary>') && html.includes('.ai-terms,.ai-glossary{'), 'the unit glossary and its styles are on the page');
   assert.ok(html.includes('<aside class="ai-plain"><p class="ai-plain-kicker">In plain words</p>'), 'a section opens with its plain-words note');
   assert.ok(html.includes(flowHtml(unit.sections[0].caseStudy.flow, unit.sections[0].caseStudy.flowLabel)), 'a case study flow comes from lib/ai-diagram.mjs');
   assert.ok(html.includes('.ai-case{') && html.includes('.ai-plain{'), 'the case study and plain-words styles are inlined');

@@ -20,6 +20,48 @@
       "id": "how-a-model-writes",
       "heading": "How a model writes: tokens and next-token prediction",
       "summary": "A model predicts the next token from patterns and context; fluent text is not a lookup.",
+      "terms": [
+        {
+          "term": "Generative AI",
+          "definition": "AI that creates new content, such as text, code or images, instead of only sorting or scoring what exists.",
+          "example": "It writes a draft CL program from your description."
+        },
+        {
+          "term": "Large language model (LLM)",
+          "definition": "A generative AI program trained on very large amounts of text that continues whatever text you give it.",
+          "example": "It can draft a `CHAIN` in fully free RPG because it has seen RPG during training."
+        },
+        {
+          "term": "Transformer",
+          "definition": "The neural network design behind most of today's language models. It uses 'attention' to weigh which earlier words matter for the next one.",
+          "example": "When writing `if not %found(ORDERS)`, attention helps tie `ORDERS` back to the file on your `CHAIN` line."
+        },
+        {
+          "term": "Training",
+          "definition": "The one-off learning stage, done by the model maker, in which the model picks up patterns from huge amounts of text.",
+          "example": "Your `APPLIB` source was not part of it unless someone put it there."
+        },
+        {
+          "term": "Inference",
+          "definition": "Using the trained model: you send a prompt and it produces a reply. The model does not learn from it.",
+          "example": "Asking it to explain `ORD100R` is one inference request."
+        },
+        {
+          "term": "Token",
+          "definition": "A small piece of text the model reads and writes: a whole word, part of a word, a symbol or spaces.",
+          "example": "`QSYS2.SERVICES_INFO` is split into several tokens."
+        },
+        {
+          "term": "Tokenizer",
+          "definition": "The part that chops text into tokens before the model sees it.",
+          "example": "Even the blanks that line up fixed-format columns get encoded."
+        },
+        {
+          "term": "max_tokens",
+          "definition": "The limit you set on how long a reply may be.",
+          "example": "Set it too low and a converted procedure stops halfway through a statement."
+        }
+      ],
       "plain": "Think of the word guesser on a phone keyboard: it offers the next word from what you typed so far, and it never opens a dictionary. A model does the same thing, one token at a time, with much better guesses. So when it names a `QSYS2` service or an RPG BIF, it is guessing what is likely, not looking it up on your partition. Your compiler and your catalog do the checking.",
       "paragraphs": [
         "A large language model (LLM) is a program that continues text. During training it learned statistical patterns from a huge amount of text, which is why it can write RPG, CL and SQL at all. During inference, when you send a prompt, it applies those patterns to write a reply. Neither step looks anything up on your partition. The model has never seen your `APPLIB` library, your `ORDERS` file or your release level unless you put them in the prompt, and answering a prompt does not change the model itself: what it knows about your shop lasts only as long as that text is in its context.",
@@ -62,6 +104,28 @@
       "id": "context-window",
       "heading": "Context windows: send the right slice, not the library",
       "summary": "Bigger windows still lose accuracy, so send the procedure, its copybooks and file definitions.",
+      "terms": [
+        {
+          "term": "Context window",
+          "definition": "Everything the model can see at once while answering, measured in tokens: instructions, chat history, your source and its reply.",
+          "example": "One 3,000-line member can take a large share of it."
+        },
+        {
+          "term": "Context rot",
+          "definition": "Answers getting less accurate as the window fills with more and more text.",
+          "example": "Paste a whole source file and the model borrows logic from the wrong procedure."
+        },
+        {
+          "term": "Copybook",
+          "definition": "Shared source pulled into a program with `/COPY` or `/INCLUDE`.",
+          "example": "Send the copybook that defines the order data structure along with the procedure."
+        },
+        {
+          "term": "Metadata",
+          "definition": "Data that describes data, such as column names, types and lengths, without the actual rows.",
+          "example": "`QSYS2.SYSCOLUMNS2` describes `ORDERS` without showing a single customer."
+        }
+      ],
       "plain": "A desk has room for only so many papers. Pile the whole filing cabinet on it and you cannot find the one page you need. A model's context window is that desk: paste all of `ORD100R` and the subroutine you asked about is buried under thousands of lines. Send the page, not the cabinet: the procedure, its `/COPY` members and the file definitions.",
       "paragraphs": [
         "The context window is all the text a model can refer to while it writes a reply: the system instructions, every message in the conversation, the source you pasted, tool definitions and tool results, its own earlier replies, and the reply it is writing now. It is measured in tokens. In a long chat each turn is carried forward, so the window keeps filling even when you paste nothing new. Start a fresh conversation for a new task: old turns about a different program still count against the window and can pull the model toward the wrong member.",
@@ -106,6 +170,28 @@
       "id": "temperature-and-determinism",
       "heading": "Temperature: low for code, higher for ideas",
       "summary": "Use low temperature for conversions and SQL; the same prompt can still vary, so test.",
+      "terms": [
+        {
+          "term": "Temperature",
+          "definition": "A setting for how adventurous the model is when picking the next token: low is steady, high is varied.",
+          "example": "Use a low value for a fixed-to-free conversion."
+        },
+        {
+          "term": "Deterministic",
+          "definition": "Giving exactly the same output every time for the same input. Language models usually are not.",
+          "example": "A compiled RPG program is; the AI that drafted it may answer differently tomorrow."
+        },
+        {
+          "term": "System message",
+          "definition": "The standing instructions sent with a request, setting the job and the rules.",
+          "example": "'You are a senior RPG developer. Keep all indicators.'"
+        },
+        {
+          "term": "API key",
+          "definition": "A secret that proves who is calling a model service.",
+          "example": "Your program reads it from a secured table at run time, never from the source member."
+        }
+      ],
       "plain": "Temperature is the spice dial on a recipe: low keeps every batch tasting the same, high makes each batch a surprise. For a fixed-to-free conversion or an SQL statement you want the same result every time, so keep the dial low, around 0 to 0.2. For help text or names, turn it up. Either way, the proof is a compile and a test run in `TESTLIB`, because low does not mean identical.",
       "paragraphs": [
         "At each step of the loop the model has a ranked list of candidate tokens. Temperature reshapes the odds before one is picked. A low temperature makes the most likely tokens even more likely, so output is focused and consistent. A high temperature gives less likely tokens a better chance, so output varies more: sometimes inventive, sometimes simply wrong.",
@@ -151,6 +237,28 @@
       "id": "hallucination-on-ibm-i",
       "heading": "Hallucination on IBM i: invented BIFs, services and keywords",
       "summary": "Models invent plausible BIFs, QSYS2 services and CL keywords, so check each one on the system.",
+      "terms": [
+        {
+          "term": "Hallucination",
+          "definition": "An answer that sounds fluent and confident but is false.",
+          "example": "The model writes `JOB_LOG_INFO` when the real service is `JOBLOG_INFO`."
+        },
+        {
+          "term": "Grounding",
+          "definition": "Giving the model real facts to work from so it guesses less.",
+          "example": "Paste your release level and the file definitions into the prompt."
+        },
+        {
+          "term": "Technology Refresh",
+          "definition": "A periodic update within an IBM i release that adds new functions.",
+          "example": "A BIF may exist on a newer level than your partition has."
+        },
+        {
+          "term": "BIF (built-in function)",
+          "definition": "A ready-made RPG function that starts with a percent sign.",
+          "example": "`%found`, `%subst` and `%trim`."
+        }
+      ],
       "plain": "A confident tour guide can point at a building and give it the wrong name, and you would never know unless you read the sign. On IBM i the signs are `QSYS2.SERVICES_INFO`, the F4 prompt and the compiler. Every service, BIF or CL keyword a model names gets checked against one of them before anyone runs it, and a clean compile still leaves the business logic to test.",
       "paragraphs": [
         "A hallucination is an answer that is fluent, plausible and false. On IBM i it rarely looks wrong at first glance: a BIF that exists only on a later release or Technology Refresh than yours, a real `QSYS2` service called with parameters it does not have, a near miss such as `JOB_LOG_INFO` for the real `JOBLOG_INFO`, or a CL keyword the command never had. Each release and Technology Refresh adds services, BIFs and parameters, and the model cannot know which level your partition runs unless you tell it.",
@@ -205,6 +313,38 @@
       "id": "embeddings-and-rag",
       "heading": "Embeddings and RAG: ground answers in your shop's knowledge",
       "summary": "Embeddings find text by meaning; RAG adds retrieved shop knowledge to the prompt, with citations.",
+      "terms": [
+        {
+          "term": "Embedding",
+          "definition": "A list of numbers that captures what a piece of text means, so similar meanings sit close together.",
+          "example": "'Record is locked' and 'another job is holding the order' end up near each other."
+        },
+        {
+          "term": "Vector",
+          "definition": "The list of numbers itself.",
+          "example": "Each runbook paragraph is stored with its vector."
+        },
+        {
+          "term": "Vector index",
+          "definition": "A store built to find the vectors closest to a question quickly.",
+          "example": "It is usually kept on a Linux partition, pointing back to Db2 for i."
+        },
+        {
+          "term": "RAG (retrieval-augmented generation)",
+          "definition": "First fetch the relevant documents, then let the model answer using them.",
+          "example": "Ask about lock errors and your shop's runbook page is added to the prompt."
+        },
+        {
+          "term": "Chunk",
+          "definition": "One small section of a document, stored and retrieved on its own.",
+          "example": "One RPG subprocedure can be one chunk."
+        },
+        {
+          "term": "Hybrid search",
+          "definition": "Searching by exact words and by meaning together.",
+          "example": "Exact search finds `CPF4131`; meaning search finds the note about level checks."
+        }
+      ],
       "plain": "A good librarian finds the right book from a vague question, because she knows what each book is about, not only its title. Embeddings give software that skill: they find a runbook paragraph by meaning. RAG then puts that paragraph in front of the model and asks it to answer from it and cite it. Exact names like `CPF4131` or `ORD100R` still need plain keyword search, because meaning search can miss a code.",
       "paragraphs": [
         "An embedding model turns a piece of text into a long list of numbers, called a vector, so that texts with similar meaning land close together. A question such as 'what do we do when another job has an order locked?' can then find a runbook paragraph about record lock waits on `ORDERS`, even though the two share few words.",
@@ -245,6 +385,33 @@
       "id": "models-and-where-they-run",
       "heading": "Open and closed models, and where they can run",
       "summary": "Choose where a model runs by data sensitivity first, then by task size and cost.",
+      "terms": [
+        {
+          "term": "Model weights",
+          "definition": "The billions of numbers learned in training; they are the model.",
+          "example": "Whoever holds the weights decides where the model can run."
+        },
+        {
+          "term": "Open-weight model",
+          "definition": "A model whose weights are published, so you can run it on hardware you choose.",
+          "example": "IBM Granite on a Linux partition on Power."
+        },
+        {
+          "term": "Closed model",
+          "definition": "A model you can only use as a service through its maker or a partner.",
+          "example": "Your prompt, including any RPG in it, travels to their servers."
+        },
+        {
+          "term": "LPAR",
+          "definition": "A logical partition: one physical server split into separate systems.",
+          "example": "IBM i in one partition, a model server on Linux in another."
+        },
+        {
+          "term": "GGUF",
+          "definition": "A file format for model weights used by llama.cpp.",
+          "example": "On IBM i you need the big-endian version of the file."
+        }
+      ],
       "plain": "You would discuss the weather with anyone, but you would not hand your payslip to a stranger. Data has the same rungs. Public IBM documentation can go to any approved cloud model; your source and table definitions need a contracted endpoint or your own hardware; customer, payroll or card rows stay on-premises. Decide by the data first, and remember that a `SELECT` whose rows leave the building is a disclosure even though it changed nothing.",
       "paragraphs": [
         "A closed model's weights stay with its vendor. You reach it only as a service, through the vendor's API or a cloud partner that hosts it, so your prompt travels to that service under its terms. An open-weight model's weights are published, so you can run it on hardware you choose, under its license. Licenses differ: IBM Granite models use Apache 2.0, while other open models carry their own terms. Open weights are not the same as fully open source, because many open models publish their weights but not their training data.",
@@ -283,6 +450,33 @@
       "id": "calling-a-model-from-ibm-i",
       "heading": "Calling a model from SQL and RPG",
       "summary": "IBM i programs can call a model over HTTPS with QSYS2.HTTP_POST; keep keys out of code.",
+      "terms": [
+        {
+          "term": "API",
+          "definition": "A defined way for one program to ask another program to do something.",
+          "example": "Your RPG program asks a model server to classify a message."
+        },
+        {
+          "term": "Endpoint",
+          "definition": "The web address an API listens on.",
+          "example": "A placeholder such as `llm.ibmi.example.com`."
+        },
+        {
+          "term": "HTTP POST",
+          "definition": "A web request that sends data to a server and gets a response back.",
+          "example": "`QSYS2.HTTP_POST` sends your question from SQL or embedded SQL."
+        },
+        {
+          "term": "JSON",
+          "definition": "A simple text format of names and values that programs use to swap data.",
+          "example": "Build it with `JSON_OBJECT` and read it with `JSON_VALUE`."
+        },
+        {
+          "term": "TLS certificate",
+          "definition": "The server's digital ID card, used to encrypt the connection and prove who you are talking to.",
+          "example": "IBM i checks it against a certificate store managed with DCM."
+        }
+      ],
       "plain": "Ordering by phone: you say exactly what you want, the kitchen sends back a dish, and you decide whether to eat it. `QSYS2.HTTP_POST` is that phone call from SQL or RPG to a model server. `JSON_OBJECT` writes the order so a stray quote cannot break it, `JSON_VALUE` reads the reply, and your program decides what to do with the text. The API key, if there is one, never goes in the source.",
       "paragraphs": [
         "So far you have sent text to a model. Here an IBM i program calls one. `QSYS2.HTTP_POST(url, request-message, options)` sends a request body to an HTTP or HTTPS endpoint and returns the response as a CLOB in CCSID 1208. Point it at an OpenAI-compatible endpoint, for example a llama.cpp server on a Power LPAR; the examples use the placeholder host `llm.ibmi.example.com`. Build the body with `JSON_OBJECT` and `JSON_ARRAY`, which quote and escape text values, so a quote inside a job log message cannot break the JSON. Read one value from the reply with `JSON_VALUE`, or several with `JSON_TABLE`.",

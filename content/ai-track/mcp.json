@@ -20,6 +20,28 @@
       "id": "why-mcp",
       "heading": "Why MCP exists, and what it does not do",
       "summary": "MCP standardizes how hosts find and call tools; it grants no authority and guarantees nothing about correctness.",
+      "terms": [
+        {
+          "term": "Protocol",
+          "definition": "Agreed rules for how two programs talk.",
+          "example": "HTTP is one; MCP is another."
+        },
+        {
+          "term": "Model Context Protocol (MCP)",
+          "definition": "An open standard for offering tools and data to AI apps.",
+          "example": "Build one IBM i server and use it from Bob, Claude Code or VS Code."
+        },
+        {
+          "term": "Integration",
+          "definition": "The work of connecting one system to another.",
+          "example": "Without MCP, each AI app needs its own IBM i connector."
+        },
+        {
+          "term": "Open standard",
+          "definition": "A published specification that anyone may build to.",
+          "example": "Your server is not tied to one AI company."
+        }
+      ],
       "plain": "Think of a power plug. Before one standard, every appliance came with its own plug and every wall needed its own socket. MCP is the standard plug between an AI host and your IBM i tools: build the socket once, and any host can plug in. The plug does not decide what the appliance may do; on IBM i, the user profile behind the server still decides that.",
       "paragraphs": [
         "Before MCP, every AI app that wanted to reach IBM i needed its own integration. An IDE plug-in called one API, a chat app ran its own script, and an agent framework carried its own SDK code. Three apps meant three integrations to build, review, patch and secure, each with its own idea of what a tool is, what it may return and how its errors look.",
@@ -82,6 +104,48 @@
       "id": "hosts-clients-servers",
       "heading": "Hosts, clients and servers",
       "summary": "The host runs the conversation, one client per server carries the messages, and the server exposes capabilities.",
+      "terms": [
+        {
+          "term": "Host",
+          "definition": "The AI application you work in.",
+          "example": "VS Code or IBM Bob."
+        },
+        {
+          "term": "Client",
+          "definition": "The part inside the host that keeps one connection to one server.",
+          "example": "Two servers connected means two clients."
+        },
+        {
+          "term": "Server",
+          "definition": "The program that offers the tools. It is not necessarily the IBM i itself.",
+          "example": "IBM's Node.js server on a PC, reaching Db2 for i."
+        },
+        {
+          "term": "Transport",
+          "definition": "How messages travel between client and server.",
+          "example": "Local pipes or HTTP."
+        },
+        {
+          "term": "stdio",
+          "definition": "Transport where the host starts the server on your machine and they talk through standard input and output.",
+          "example": "Your editor launches a personal IBM i server."
+        },
+        {
+          "term": "Streamable HTTP",
+          "definition": "Transport where the server runs on its own and many clients reach it over the network.",
+          "example": "One shared server for the team."
+        },
+        {
+          "term": "JSON-RPC",
+          "definition": "A small format for requests and replies written in JSON.",
+          "example": "`tools/call` is sent this way."
+        },
+        {
+          "term": "OAuth",
+          "definition": "A standard way to grant access without handing over your password.",
+          "example": "Used when an HTTP MCP server requires authorization."
+        }
+      ],
       "plain": "A host is like a phone, a client is the line the phone opens to one number, and the server is the person who answers; the phone opens one line per person it calls. At Meridian the phone is VS Code on Ravi's laptop, the line is an MCP client inside VS Code, and the person answering is IBM's IBM i MCP Server. That server then talks to Db2 for i through Mapepire as an IBM i user profile. The server is a program; it is not the IBM i partition.",
       "paragraphs": [
         "MCP names three roles. The host is the AI application you work in, such as IBM Bob, Claude Code or VS Code. It holds the conversation with the model, shows you what is happening and decides which servers to connect to. For every server it connects to, the host creates one MCP client: a component inside the host that keeps a dedicated connection to that one server. Connect VS Code to IBM's IBM i MCP Server and to a documentation server, and VS Code runs two clients.",
@@ -132,6 +196,28 @@
       "id": "tools-resources-prompts",
       "heading": "Tools, resources and prompts on IBM i",
       "summary": "Tools act, resources supply read-only context, and prompts package reusable workflows that the user picks.",
+      "terms": [
+        {
+          "term": "Tool (in MCP)",
+          "definition": "An action the model may ask for.",
+          "example": "`get_job_status` for a job."
+        },
+        {
+          "term": "Resource",
+          "definition": "Read-only material the application can attach as context.",
+          "example": "The DDL for `APPLIB/ORDERS`."
+        },
+        {
+          "term": "Prompt (in MCP)",
+          "definition": "A ready-made request the user picks, often as a slash command.",
+          "example": "'Brief me for the support shift.'"
+        },
+        {
+          "term": "URI",
+          "definition": "An address that names one thing.",
+          "example": "`ibmi://dev/ddl/APPLIB/ORDERS`."
+        }
+      ],
       "plain": "In a kitchen, a tool is a knife the cook may pick up, a resource is the recipe card pinned on the wall, and a prompt is the order slip the customer hands in; somebody different decides when each is used. On an IBM i server, the model proposes a tool such as `get_order_status`, the host attaches a resource such as the DDL for `ORDERS`, and the user picks a prompt such as explain program dependencies. None of the three carries authority of its own.",
       "paragraphs": [
         "A server can offer three kinds of capability, and the difference that matters is who decides when each one is used. A tool is an operation the model may propose, such as `get_job_status` for job 123456/DEMOUSER/NIGHTLY, or a call to a stored procedure such as GETORDSTS. The spec calls tools model-controlled: the model chooses when to ask, the host sends the call, and the spec says a person should always be able to deny it. Name tools verb_object, as MCP4i's Phase 1 catalog does with `get_job_status`, `list_objects` and `get_job_log`; IBM's tool-builder skill asks for the same verb-first snake_case.",
@@ -178,6 +264,28 @@
       "id": "spec-2026-07-28",
       "heading": "The current spec: stateless MCP (2026-07-28)",
       "summary": "No initialize handshake or sessions: every request carries its own version, and servers answer server/discover.",
+      "terms": [
+        {
+          "term": "Specification (spec)",
+          "definition": "The official document that says how a protocol must behave.",
+          "example": "MCP versions are named by date."
+        },
+        {
+          "term": "Handshake",
+          "definition": "The opening exchange two programs make before working.",
+          "example": "Older MCP began with `initialize`."
+        },
+        {
+          "term": "Stateless",
+          "definition": "Each request carries everything it needs; the server remembers nothing between them.",
+          "example": "Like calling a program with all its parameters every time."
+        },
+        {
+          "term": "Deprecated",
+          "definition": "Still works for now, but is on the way out, so do not use it in new code.",
+          "example": "The old HTTP+SSE transport."
+        }
+      ],
       "plain": "A legacy MCP conversation was like checking into a hotel: you registered at the desk, got a room key and showed it at every door. The current spec is like a postcard: every message carries its own address and stamp, so no desk and no key are needed. For a server beside IBM i that means nothing to remember between calls and nothing to lose when the server restarts. The price is care with labels, because a host and a server must speak the same revision.",
       "paragraphs": [
         "MCP revisions are named by date, and those up to and including 2025-11-25 are now called legacy. In a legacy revision, a client opened with an `initialize` request, the server answered with its version and capabilities, the client confirmed with `notifications/initialized`, and over HTTP the server could issue an `Mcp-Session-Id` that every later request had to carry. The current revision, 2026-07-28, removes all of that: no handshake, no protocol-level sessions and no `ping`.",
@@ -241,6 +349,33 @@
       "id": "ibm-i-mcp-server",
       "heading": "IBM's IBM i MCP Server: SQL tools in YAML",
       "summary": "IBM's open-source server turns reviewed SQL statements in YAML into tools and runs them through Mapepire.",
+      "terms": [
+        {
+          "term": "npm and npx",
+          "definition": "Node.js's package store and its run-a-package command.",
+          "example": "`npx` starts IBM's server without a manual install."
+        },
+        {
+          "term": "YAML",
+          "definition": "A readable text format for settings that uses indentation.",
+          "example": "Each IBM i tool is an SQL statement described in YAML."
+        },
+        {
+          "term": "Toolset",
+          "definition": "A named group of tools that load together.",
+          "example": "Performance tools or security tools."
+        },
+        {
+          "term": "Environment variable",
+          "definition": "A setting held by the running process, outside the code.",
+          "example": "`DB2i_USER` and `DB2i_PASS` stay out of the YAML."
+        },
+        {
+          "term": "Annotation (hint)",
+          "definition": "A note about a tool, such as 'read-only'. It informs the client but enforces nothing.",
+          "example": "`readOnlyHint` on a job status tool."
+        }
+      ],
       "plain": "IBM's IBM i MCP Server is like a vending machine loaded by a supervisor: the buttons are tools, each button runs one reviewed SQL statement written in a YAML file, and the model only presses buttons and fills in the blanks. The machine refuses to load a shelf with a wrong label or a missing value, and every shelf is read-only unless the supervisor says otherwise. On IBM i, the supervisor's keys are the user profile, and they still decide which rooms the machine can reach.",
       "paragraphs": [
         "IBM's IBM i MCP Server is an open-source (Apache 2.0) Node.js server, published on npm as `@ibm/ibmi-mcp-server`. Wherever it runs, it needs Node.js 22.17 or later; on the IBM i side it needs Mapepire, which listens on port 8076 by default. You start it with `npx`, choose `--transport stdio` (the default) or `--transport http`, and point `--tools` at a YAML file. In HTTP mode it serves MCP at `http://localhost:3010/mcp` unless you change the port.",
@@ -299,6 +434,28 @@
       "id": "mcp4i-and-mcplib",
       "heading": "MCP4i and MCPLIB: MCP written in RPGLE",
       "summary": "MCP4i teaches MCP with an RPGLE CGI server; MCPLIB, still in development, extends it to many servers.",
+      "terms": [
+        {
+          "term": "CGI",
+          "definition": "A way for a web server to run a program for each request.",
+          "example": "IBM HTTP Server for i calls the RPG MCP program."
+        },
+        {
+          "term": "Router",
+          "definition": "Code that sends each request to the right handler.",
+          "example": "A `select` block that matches the tool name."
+        },
+        {
+          "term": "Registry",
+          "definition": "A list of what is available.",
+          "example": "The tool names the server reports to clients."
+        },
+        {
+          "term": "Loopback",
+          "definition": "A network address reachable only from the same system.",
+          "example": "The sample server is not visible to other machines."
+        }
+      ],
       "plain": "Three projects share the letters MCP the way three shops on one street share a name. MCP4i is a classroom with a model built in RPG: ten lessons and a CGI server you study and trial on DEV. MCPLIB is that classroom's bigger building, still under construction. IBM's IBM i MCP Server is a different shop run by IBM, written in Node.js with SQL tools in YAML, so on IBM i say which one you mean before you write a ticket.",
       "paragraphs": [
         "MCP4i, from iNewTech under the MIT license, is a learning bootcamp: ten lessons that take an IBM i developer from \"why MCP?\" through tool contracts, a first mock server, connecting safely, guarded SQL, and jobs and logs, to operating a server. Its `rpgle-mcp-server` folder holds an MCP server written in ILE RPG. IBM HTTP Server for i receives `POST /mcp` and calls the program as CGI for each request, and the program reads the JSON-RPC fields with the Db2 for i JSON_VALUE function. Submitting the program with SBMJOB does not create a listener; the HTTP server owns the socket.",
@@ -353,6 +510,38 @@
       "id": "mcp-security-checklist",
       "heading": "MCP security checklist for IBM i",
       "summary": "A dedicated low-authority profile, verified TLS, trusted servers and human approval keep MCP from becoming a back door.",
+      "terms": [
+        {
+          "term": "Service profile",
+          "definition": "A user profile made for a program, not a person.",
+          "example": "`MCPREAD` with no special authorities."
+        },
+        {
+          "term": "*PUBLIC authority",
+          "definition": "What any profile gets on an object unless told otherwise.",
+          "example": "Check it, because `MCPREAD` receives it too."
+        },
+        {
+          "term": "LMTCPB",
+          "definition": "The 'limit capabilities' setting, which restricts commands a user can type.",
+          "example": "It does not stop SQL over a database connection."
+        },
+        {
+          "term": "Token passthrough",
+          "definition": "A server accepting a token that was issued for something else. MCP forbids it.",
+          "example": "Your server accepts only tokens issued to it."
+        },
+        {
+          "term": "Scope",
+          "definition": "The specific permissions a token carries.",
+          "example": "Read job status only, not change jobs."
+        },
+        {
+          "term": "Human in the loop",
+          "definition": "A person approves before something changes and checks afterwards.",
+          "example": "Someone confirms a hold order tool call."
+        }
+      ],
       "plain": "Before you give a new contractor a badge, you decide which doors it opens; you do not hand over the master key and hope. An MCP server is a new contractor signing on to IBM i, so Farhan's checklist gives it a badge of its own, `MCPREAD`, with no special authorities and access only to what its tools read. It also checks the TLS path, keeps secrets out of files and keeps a person approving every change. Read-only flags in YAML are a sign on the door; object authority is the lock.",
       "paragraphs": [
         "An MCP server is a new way into IBM i, so treat it like any other connection that signs on: decide the profile first. Give the server its own profile for `DB2i_USER`, such as MCPREAD: user class *USER, no special authorities (certainly no *ALLOBJ or *SECADM), no powerful group profile or supplemental groups, and object authority only to what its tools read. *PUBLIC authority applies to it too, so check what *PUBLIC can reach. Some read-only services ask for more: SYSTEM_ACTIVITY_INFO needs *JOBCTL, and *JOBCTL also lets a profile change job priorities and end jobs before they finish. Grant it on purpose, with a note saying why, or leave that tool out.",
