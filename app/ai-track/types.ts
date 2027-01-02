@@ -35,8 +35,21 @@ export type AiSection = {
   flowLabel?: string;
   diagram?: AiDiagram;
   ibmiLens?: { title: string; text: string };
+  plain?: string;
+  caseStudy?: AiSectionCaseStudy;
   links?: AiLink[];
 };
+/** How one section's idea plays out in the unit's running case study. */
+export type AiSectionCaseStudy = {
+  label: string;
+  paragraphs: string[];
+  flow?: string[];
+  flowLabel?: string;
+  code?: string;
+  codeLabel?: string;
+};
+/** The fictional shop a unit follows from its first section to its last. */
+export type AiUnitCaseStudy = { title: string; paragraphs: string[]; facts: string[] };
 export type AiQuizVariant = { id: string; question: string; code?: string; options: string[] };
 export type AiQuizSlot = { id: string; sectionId: string; variants: AiQuizVariant[] };
 export type AiUnit = {
@@ -45,6 +58,7 @@ export type AiUnit = {
   outcomes: string[];
   takeaways: string[];
   sections: AiSection[];
+  caseStudy?: AiUnitCaseStudy;
   tryIt: { title: string; steps: string[]; check: string };
   references: AiReference[];
   goDeeper?: AiDeeperLink[];

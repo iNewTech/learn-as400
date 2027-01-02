@@ -45,7 +45,22 @@
           "label": "MCP on IBM i (blog)",
           "url": "/blogs/mcp-on-ibm-i/"
         }
-      ]
+      ],
+      "plain": "GATED-PLAIN-new-ai-paradigm: a chat assistant talks; an **agent** does.",
+      "caseStudy": {
+        "label": "At Meridian: the first agent run",
+        "paragraphs": [
+          "GATED-CASESTUDY-new-ai-paradigm: Asha asks the agent to explain `ORD100R` first."
+        ],
+        "flow": [
+          "Ask: explain ORD100R",
+          "Read: the agent opens the member",
+          "Report: it lists every indicator"
+        ],
+        "flowLabel": "Meridian's first loop",
+        "code": "DSPOBJD OBJ(APPLIB/ORD100R) OBJTYPE(*PGM)",
+        "codeLabel": "CL"
+      }
     },
     {
       "id": "where-ai-touches",
@@ -345,6 +360,17 @@
           }
         ]
       }
+    ]
+  },
+  "caseStudy": {
+    "title": "Meridian Parts meets its first coding agent",
+    "paragraphs": [
+      "GATED-CASE-new-ai-paradigm: a three-person RPG team tries an agent on `ORD100R`."
+    ],
+    "facts": [
+      "Shop: Meridian Parts, a fictional distributor",
+      "Systems: PROD and DEV partitions",
+      "Member: ORD100R in APPLIB"
     ]
   }
 }
