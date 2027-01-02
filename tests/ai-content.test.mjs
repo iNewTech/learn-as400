@@ -63,7 +63,8 @@ test('Part 1 has 47 quiz slots, two variants each, with ids unique across units'
 const FIELDS = {
   unit: ['id', 'intro', 'outcomes', 'takeaways', 'sections', 'caseStudy', 'tryIt', 'references', 'goDeeper', 'hinglish', 'revision', 'quiz'],
   unitCaseStudy: ['title', 'paragraphs', 'facts'],
-  section: ['id', 'heading', 'summary', 'plain', 'paragraphs', 'bullets', 'callout', 'code', 'codeLabel', 'codeNote', 'compare', 'flow', 'flowLabel', 'diagram', 'ibmiLens', 'caseStudy', 'links'],
+  section: ['id', 'heading', 'summary', 'terms', 'plain', 'paragraphs', 'bullets', 'callout', 'code', 'codeLabel', 'codeNote', 'compare', 'flow', 'flowLabel', 'diagram', 'ibmiLens', 'caseStudy', 'links'],
+  term: ['term', 'definition', 'example'],
   sectionCaseStudy: ['label', 'paragraphs', 'flow', 'flowLabel', 'code', 'codeLabel'],
   callout: ['label', 'text'],
   ibmiLens: ['title', 'text'],
@@ -105,6 +106,7 @@ test('unit files hold only fields the readers render, and no answer fields anywh
       if (section.callout) only(section.callout, 'callout', `${where}.callout`);
       if (section.ibmiLens) only(section.ibmiLens, 'ibmiLens', `${where}.ibmiLens`);
       if (section.caseStudy) only(section.caseStudy, 'sectionCaseStudy', `${where}.caseStudy`);
+      for (const item of section.terms || []) only(item, 'term', `${where}.terms`);
       if (section.diagram) only(section.diagram, 'diagram', `${where}.diagram`);
       if (section.compare) {
         only(section.compare, 'compare', `${where}.compare`);
@@ -138,6 +140,21 @@ test('every published unit follows one case study through every section, in plai
     }
   }
   assert.deepEqual(problems, [], `Case study coverage:${problemList(problems)}`);
+});
+
+test('every section of a published unit defines its key terms, once per unit', () => {
+  const problems = [];
+  for (const { meta, unit } of units) {
+    const seen = new Set();
+    for (const section of unit.sections) {
+      if (!section.terms?.length) problems.push(`${meta.id}/${section.id}: no key terms`);
+      for (const { term } of section.terms || []) {
+        if (seen.has(term.toLowerCase())) problems.push(`${meta.id}: "${term}" is defined twice`);
+        seen.add(term.toLowerCase());
+      }
+    }
+  }
+  assert.deepEqual(problems, [], `Key term coverage:${problemList(problems)}`);
 });
 
 test('manifest, content and the generated trackCatalog agree', { skip: !existsSync(encFile) && 'netlify/lib/ai-answers.enc.mjs is not generated yet' }, async () => {

@@ -114,9 +114,9 @@ test('an open unit page shows every part in order without any quiz option text',
   const unit = unitFile('new-ai-paradigm');
   const html = render(h(ui.UnitPage, { unit, meta: meta('new-ai-paradigm') }));
   const plain = text(html);
-  assert.ok(plain.includes('AI for IBM i Developer / Engineer · Unit 1 of 6 · Easy · about 29 min'));
+  assert.ok(plain.includes('AI for IBM i Developer / Engineer · Unit 1 of 6 · Easy · about 32 min'));
   assert.match(html, /<h1 id="unit-title" tabindex="-1">The new AI paradigm: what it means for IBM i shops and developers<\/h1>/);
-  assert.match(html, /Last reviewed <time dateTime="2027-01-01">1 January 2027<\/time>/);
+  assert.match(html, /Last reviewed <time dateTime="2027-01-02">2 January 2027<\/time>/);
   assert.match(html, /ai-badge-emblem--open/);
   assert.ok(plain.includes('Basic IBM i AI Knowledge'));
   const nav = /<nav class="ai-unit-toc" aria-label="Unit sections">([\s\S]*?)<\/nav>/.exec(html)?.[1];
@@ -134,6 +134,10 @@ test('an open unit page shows every part in order without any quiz option text',
   assert.doesNotMatch(html, /Fixture question/, 'quiz questions belong to SlideQuiz only');
   assert.equal(count(html, 'class="ai-lens"'), 1);
   assert.ok(plain.includes('Case study · follow it through every section') && plain.includes('Meridian Parts meets its first coding agent'), 'the unit case study card renders');
+  assert.equal(count(html, 'class="ai-terms"'), 1, 'one section lists key terms in the fixture');
+  assert.ok(plain.includes('All key terms in this unit (2)'), 'the unit glossary collects them');
+  assert.ok(html.indexOf('<dt>Agent loop</dt>') < html.indexOf('<dt>Tool</dt>'), 'the glossary is in A-Z order');
+  assert.ok(html.indexOf('class="ai-terms"') < html.indexOf('class="ai-plain"'), 'terms come before the plain-words note');
   assert.equal(count(html, 'class="ai-plain"'), 1, 'one section carries a plain-words note in the fixture');
   assert.equal(count(html, 'class="ai-case"'), 1, 'one section carries a case study panel in the fixture');
   const caseStudy = /<div class="ai-case" role="note">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '';
@@ -198,7 +202,7 @@ test('the hub lists six units in order with state, progress and the capstone', (
   assert.match(html, /aria-valuetext="0 of 6 units passed"/);
   const cards = [...html.matchAll(/<li class="ai-unit-card ai-unit-card--(\w+)">[\s\S]*?<h2><a href="#ai-for-ibm-i\/([a-z-]+)">/g)].map((match) => [match[2], match[1]]);
   assert.deepEqual(cards, manifest.units.map((unit, index) => [unit.id, index === 0 ? 'open' : 'locked']));
-  assert.ok(plain.includes('Unit 1 · Easy · 29 min · 5 questions'));
+  assert.ok(plain.includes('Unit 1 · Easy · 32 min · 5 questions'));
   assert.ok(plain.includes('Start unit'));
   for (let order = 2; order <= 6; order += 1) assert.ok(plain.includes(`Locked: pass Unit ${order - 1} first`), `unit ${order}`);
   assert.match(html, /class="ai-capstone"[\s\S]*?ai-badge-emblem--locked/);

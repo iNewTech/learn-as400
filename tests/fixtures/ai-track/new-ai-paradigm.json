@@ -16,6 +16,18 @@
       "id": "from-chat-to-agents",
       "heading": "From chat answers to agents that act",
       "summary": "AI moved from suggesting text to agents that read, run and compile on a partition.",
+      "terms": [
+        {
+          "term": "Tool",
+          "definition": "Something the agent may ask to run.",
+          "example": "A compile of `ORD100R`."
+        },
+        {
+          "term": "Agent loop",
+          "definition": "TERM-MARKER-new-ai-paradigm: act, check, repeat.",
+          "example": "Compile, read, fix."
+        }
+      ],
       "paragraphs": [
         "A chat assistant answers a question and stops. An **agent** keeps going: it reads source, runs a tool, looks at the result and decides the next step. On IBM i that can mean reading `APPLIB/QRPGLESRC`, running SQL against `APPLIB.ORDERS` and compiling `ORD100R` on the DEV partition.",
         "Start with `**FREE` source and the agent reads it the same way you do. See [the IBM i documentation](https://www.ibm.com/docs/en/i/7.6) for the compiler options.",

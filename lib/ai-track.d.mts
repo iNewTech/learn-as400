@@ -44,3 +44,4 @@ export function aiTrackHash(unitId?: string, sectionId?: string): string;
 export function parseAiHash(hash: string | null | undefined): { unitId?: string; sectionId?: string } | null;
 export function parseAiUnit<T extends { id: string }>(raw: T, meta: { id: string; questionCount: number }): T;
 export function unitQuestionIds(unit: { quiz: { slots: Array<{ variants: Array<{ id: string }> }> } }): string[];
+export function unitTerms<T extends { term: string }>(unit: { sections: ReadonlyArray<{ terms?: T[] }> }): T[];

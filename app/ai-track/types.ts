@@ -20,6 +20,8 @@ export type AiDiagram = {
   caption?: string;
   nodes: string[];
 };
+/** A keyword with its plain definition and one IBM i example. */
+export type AiTerm = { term: string; definition: string; example: string };
 export type AiSection = {
   id: string;
   heading: string;
@@ -35,6 +37,7 @@ export type AiSection = {
   flowLabel?: string;
   diagram?: AiDiagram;
   ibmiLens?: { title: string; text: string };
+  terms?: AiTerm[];
   plain?: string;
   caseStudy?: AiSectionCaseStudy;
   links?: AiLink[];

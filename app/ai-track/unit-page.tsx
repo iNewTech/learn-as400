@@ -2,14 +2,14 @@ import { useEffect, type MouseEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
 import manifest from '@/content/ai-track.json';
 import { formatBadgeDate } from '@/lib/ai-badge.mjs';
-import { aiTrackHash, nextUnit, previousUnit, publishedUnits, unitState } from '@/lib/ai-track.mjs';
+import { aiTrackHash, nextUnit, previousUnit, publishedUnits, unitState, unitTerms } from '@/lib/ai-track.mjs';
 import { BlogCode, MarkdownInline, ScrollableBlogCode } from '../content-blocks';
 import { QuickRevision } from '../quick-revision';
 import { BadgeEmblem } from './badge-emblem';
 import { AiDiagram } from './diagram';
 import { SlideQuiz } from './slide-quiz';
 import { useAiProgress } from './store';
-import type { AiCompare, AiManifestUnit, AiSection, AiUnit } from './types';
+import type { AiCompare, AiManifestUnit, AiSection, AiTerm, AiUnit } from './types';
 
 export const UNIT_COUNT = publishedUnits(manifest.units).length;
 
@@ -226,6 +226,24 @@ function CodeCompare({ compare }: { compare: AiCompare }) {
   );
 }
 
+function TermList({ terms }: { terms: AiTerm[] }) {
+  return (
+    <dl>
+      {terms.map((item) => (
+        <div key={item.term}>
+          <dt>{item.term}</dt>
+          <dd>
+            <AiText text={item.definition} />
+            <span className="ai-term-example">
+              <b>On IBM i:</b> <AiText text={item.example} />
+            </span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function UnitSection({ section, index }: { section: AiSection; index: number }) {
   return (
     <section className="blog-section ai-section">
@@ -236,6 +254,12 @@ function UnitSection({ section, index }: { section: AiSection; index: number }) 
       <p className="blog-section-summary">
         <AiText text={section.summary} />
       </p>
+      {section.terms && (
+        <div className="ai-terms" role="note">
+          <p className="ai-terms-kicker">Key terms</p>
+          <TermList terms={section.terms} />
+        </div>
+      )}
       {section.plain && (
         <div className="ai-plain" role="note">
           <p className="ai-plain-kicker">In plain words</p>
@@ -396,6 +420,13 @@ export function UnitPage({ unit, meta, sectionId }: { unit: AiUnit; meta: AiMani
             ))}
           </ul>
         </section>
+      )}
+
+      {unitTerms(unit).length > 0 && (
+        <details className="ai-glossary">
+          <summary>All key terms in this unit ({unitTerms(unit).length})</summary>
+          <TermList terms={unitTerms(unit)} />
+        </details>
       )}
 
       {unit.sections.map((section, index) => (
