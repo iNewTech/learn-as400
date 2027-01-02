@@ -114,9 +114,9 @@ test('an open unit page shows every part in order without any quiz option text',
   const unit = unitFile('new-ai-paradigm');
   const html = render(h(ui.UnitPage, { unit, meta: meta('new-ai-paradigm') }));
   const plain = text(html);
-  assert.ok(plain.includes('AI for IBM i Developer / Engineer · Unit 1 of 6 · Easy · about 12 min'));
+  assert.ok(plain.includes('AI for IBM i Developer / Engineer · Unit 1 of 6 · Easy · about 29 min'));
   assert.match(html, /<h1 id="unit-title" tabindex="-1">The new AI paradigm: what it means for IBM i shops and developers<\/h1>/);
-  assert.match(html, /Last reviewed <time dateTime="2026-12-26">26 December 2026<\/time>/);
+  assert.match(html, /Last reviewed <time dateTime="2027-01-01">1 January 2027<\/time>/);
   assert.match(html, /ai-badge-emblem--open/);
   assert.ok(plain.includes('Basic IBM i AI Knowledge'));
   const nav = /<nav class="ai-unit-toc" aria-label="Unit sections">([\s\S]*?)<\/nav>/.exec(html)?.[1];
@@ -124,7 +124,7 @@ test('an open unit page shows every part in order without any quiz option text',
   const hrefs = [...nav.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(hrefs, [...unit.sections.map((section) => `#ai-for-ibm-i/new-ai-paradigm/${section.id}`), '#ai-for-ibm-i/new-ai-paradigm/try-it', '#ai-for-ibm-i/new-ai-paradigm/unit-quiz', '#ai-for-ibm-i/new-ai-paradigm/references']);
   for (const section of unit.sections) assert.equal(count(html, `<h2 id="${section.id}" tabindex="-1">`), 1, section.id);
-  const order = ['id="outcomes"', 'aria-label="Unit sections"', 'INTRO-MARKER', ...unit.sections.map((section) => `id="${section.id}"`), 'id="takeaways"', 'id="try-it"', 'class="quick-revision"', 'id="unit-quiz"', 'id="references"', 'id="go-deeper"', 'HINGLISH-MARKER', 'aria-label="Previous and next unit"'];
+  const order = ['id="outcomes"', 'aria-label="Unit sections"', 'INTRO-MARKER', 'id="case-study"', ...unit.sections.map((section) => `id="${section.id}"`), 'id="takeaways"', 'id="try-it"', 'class="quick-revision"', 'id="unit-quiz"', 'id="references"', 'id="go-deeper"', 'HINGLISH-MARKER', 'aria-label="Previous and next unit"'];
   const positions = order.map((needle) => html.indexOf(needle));
   positions.forEach((position, index) => assert.ok(position >= 0, `missing ${order[index]}`));
   assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'page blocks are out of order');
@@ -133,6 +133,12 @@ test('an open unit page shows every part in order without any quiz option text',
   assert.doesNotMatch(html, /QUIZ-OPTION/, 'quiz options belong to SlideQuiz only');
   assert.doesNotMatch(html, /Fixture question/, 'quiz questions belong to SlideQuiz only');
   assert.equal(count(html, 'class="ai-lens"'), 1);
+  assert.ok(plain.includes('Case study · follow it through every section') && plain.includes('Meridian Parts meets its first coding agent'), 'the unit case study card renders');
+  assert.equal(count(html, 'class="ai-plain"'), 1, 'one section carries a plain-words note in the fixture');
+  assert.equal(count(html, 'class="ai-case"'), 1, 'one section carries a case study panel in the fixture');
+  const caseStudy = /<div class="ai-case" role="note">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '';
+  assert.ok(caseStudy.includes('GATED-CASESTUDY') && caseStudy.includes('ai-diagram--flow') && caseStudy.includes('DSPOBJD'), 'the panel shows its text, flow and code');
+  assert.ok(html.indexOf('class="ai-plain"') < html.indexOf('PARAGRAPH-MARKER-new-ai-paradigm-1'), 'plain words come before the section body');
   assert.ok(plain.includes('IBM i lens') && plain.includes('Indicators are behavior, not decoration'));
   assert.match(html, /<div class="code-pairs"><div><span class="code-label">Fixed format<\/span><pre tabindex="0" aria-label="The same CHAIN in two formats: Fixed format">/);
   assert.ok(html.includes('     C     ORDKEY        CHAIN     ORDERSR                            99'), 'fixed-format columns kept exactly');
@@ -192,7 +198,7 @@ test('the hub lists six units in order with state, progress and the capstone', (
   assert.match(html, /aria-valuetext="0 of 6 units passed"/);
   const cards = [...html.matchAll(/<li class="ai-unit-card ai-unit-card--(\w+)">[\s\S]*?<h2><a href="#ai-for-ibm-i\/([a-z-]+)">/g)].map((match) => [match[2], match[1]]);
   assert.deepEqual(cards, manifest.units.map((unit, index) => [unit.id, index === 0 ? 'open' : 'locked']));
-  assert.ok(plain.includes('Unit 1 · Easy · 12 min · 5 questions'));
+  assert.ok(plain.includes('Unit 1 · Easy · 29 min · 5 questions'));
   assert.ok(plain.includes('Start unit'));
   for (let order = 2; order <= 6; order += 1) assert.ok(plain.includes(`Locked: pass Unit ${order - 1} first`), `unit ${order}`);
   assert.match(html, /class="ai-capstone"[\s\S]*?ai-badge-emblem--locked/);

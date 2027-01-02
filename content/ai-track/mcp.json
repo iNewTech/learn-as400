@@ -20,6 +20,7 @@
       "id": "why-mcp",
       "heading": "Why MCP exists, and what it does not do",
       "summary": "MCP standardizes how hosts find and call tools; it grants no authority and guarantees nothing about correctness.",
+      "plain": "Think of a power plug. Before one standard, every appliance came with its own plug and every wall needed its own socket. MCP is the standard plug between an AI host and your IBM i tools: build the socket once, and any host can plug in. The plug does not decide what the appliance may do; on IBM i, the user profile behind the server still decides that.",
       "paragraphs": [
         "Before MCP, every AI app that wanted to reach IBM i needed its own integration. An IDE plug-in called one API, a chat app ran its own script, and an agent framework carried its own SDK code. Three apps meant three integrations to build, review, patch and secure, each with its own idea of what a tool is, what it may return and how its errors look.",
         "The Model Context Protocol gives those apps one connection language. A server describes its tools once, each with a name, a description and an input schema. Any MCP-capable host can list them with `tools/list` and call them with `tools/call`, using the same messages whichever host it is. For an IBM i shop, that means you build and review one IBM i MCP server, then use it from IBM Bob, Claude Code, VS Code or an in-house agent without rewriting the integration for each. The narrow tools you designed in [Unit 5](/ai-for-ibm-i/tools/) become something many hosts can share.",
@@ -39,6 +40,33 @@
         },
         "note": "MCP removes duplicated integration work. It does not remove the need to review each tool, or the IBM i profile behind the server."
       },
+      "diagram": {
+        "type": "layers",
+        "label": "Four layers, four places to look when something goes wrong",
+        "caption": "Meridian's whiteboard rule. A wrong answer, a refused call and a missing permission live on different layers.",
+        "nodes": [
+          "Model: proposes a call to get_order_status with ORDNO 4711",
+          "MCP: carries the request from host to server as tools/list and tools/call",
+          "Server code: decides which SQL actually runs, and with which checks",
+          "IBM i authority: decides what that SQL may read, as the server's profile"
+        ]
+      },
+      "caseStudy": {
+        "label": "At Meridian: the same tool built twice",
+        "paragraphs": [
+          "Unit 5 left Meridian with two good tools: `get_order_status`, which calls `GETORDSTS`, and the compile companion that builds one member into `TESTLIB` after a person approves. Asha had wired both into VS Code. Ravi had wired both into the chat host he liked. When Asha tightened the `ORDNO` check, Ravi's copy still accepted the old input, and the two agents gave different answers for the same order. Meena noticed first, because both tickets landed on her desk in the same week, and she asked why one tool needed two builds.",
+          "Ravi brought MCP to the next team meeting. One server, he said, could describe both tools once, and any host would list them with `tools/list` and call them with `tools/call`. Asha liked having one place to fix a bug. Meena asked the question she always asks: does this let the AI do more on IBM i? Farhan answered before Ravi could. No: the server still signs on as a profile, and that profile's authority is what it can touch. MCP removes duplicate wiring; it grants nothing.",
+          "They wrote the division of labor on the whiteboard and left it there for the rest of the project. The model proposes a call. MCP carries it. The server's code decides what runs. IBM i authority decides what that code can reach. Ravi added one more line from Unit 1: AI proposes, Meridian verifies. The rest of this unit is Meridian turning that sentence into one server that every host can share."
+        ],
+        "flow": [
+          "Two hosts: Asha in VS Code, Ravi in a chat host, the same two tools wired twice",
+          "One fix, two copies: the ORDNO check changed in one host and not the other",
+          "Meena asks: why does one tool need two builds, and does MCP widen access?",
+          "Ravi proposes: one IBM i MCP server that every host lists and calls the same way",
+          "Farhan answers: MCP grants no authority; the server's profile still sets the limit"
+        ],
+        "flowLabel": "How Meridian arrived at MCP"
+      },
       "links": [
         {
           "label": "Donating MCP to the Agentic AI Foundation (Anthropic)",
@@ -54,6 +82,7 @@
       "id": "hosts-clients-servers",
       "heading": "Hosts, clients and servers",
       "summary": "The host runs the conversation, one client per server carries the messages, and the server exposes capabilities.",
+      "plain": "A host is like a phone, a client is the line the phone opens to one number, and the server is the person who answers; the phone opens one line per person it calls. At Meridian the phone is VS Code on Ravi's laptop, the line is an MCP client inside VS Code, and the person answering is IBM's IBM i MCP Server. That server then talks to Db2 for i through Mapepire as an IBM i user profile. The server is a program; it is not the IBM i partition.",
       "paragraphs": [
         "MCP names three roles. The host is the AI application you work in, such as IBM Bob, Claude Code or VS Code. It holds the conversation with the model, shows you what is happening and decides which servers to connect to. For every server it connects to, the host creates one MCP client: a component inside the host that keeps a dedicated connection to that one server. Connect VS Code to IBM's IBM i MCP Server and to a documentation server, and VS Code runs two clients.",
         "The server is a program that exposes capabilities, and on IBM i it is easy to forget that the server is not IBM i itself. IBM's IBM i MCP Server is a Node.js program that usually runs off the box, on a PC, a Linux server or a container, and reaches Db2 for i through Mapepire, a database server you install on IBM i. MCP4i's server is the opposite case: an ILE RPG program on IBM i that IBM HTTP Server for i calls for each request. Either way, every call ends up running as an IBM i user profile: normally one service profile you choose or, with the IBM server's newer built-in IBM i sign-on, each person's own profile.",
@@ -70,6 +99,24 @@
         ],
         "caption": "The server is a program, not IBM i itself. It reaches IBM i through an adapter such as Mapepire, or runs there under HTTP Server, as a profile you choose."
       },
+      "code": "# .env on Ravi's laptop, listed in .gitignore\nDB2i_HOST=ibmi.example.com\nDB2i_USER=AIREAD\nDB2i_PASS=********\nDB2i_PORT=8076\n\n# Ravi alone: his editor launches the server over stdio\nnpx -y @ibm/ibmi-mcp-server@0.7.0 --transport stdio --tools tools/meridian-dev.yaml\n\n# Shared later: one endpoint for the team, MCP served on port 3010\nnpx -y @ibm/ibmi-mcp-server@0.7.0 --transport http --tools tools/meridian-dev.yaml",
+      "codeLabel": "Shell · the same tools file over two transports",
+      "codeNote": "Only the transport flag changes between Ravi's personal server and the shared one. The password lives in .env and nowhere else; the stars are a placeholder. AIREAD is on loan; MCPREAD replaces it in the checklist section.",
+      "caseStudy": {
+        "label": "At Meridian: drawing the map of who runs where",
+        "paragraphs": [
+          "Ravi drew three boxes on the whiteboard. Left: VS Code on his laptop, the host, holding the chat and one MCP client for each server it connects to. Middle: IBM's IBM i MCP Server, a Node.js program he would start with `npx`, also on his laptop for now. Right: the DEV partition at `ibmi.example.com`, with Mapepire listening on port 8076 and Db2 for i behind it. Asha looked at the middle box and asked the question this unit warns about: so the server runs on IBM i? Ravi said no, and that was the moment the picture made sense to her.",
+          "Farhan cared about a different box. Which profile does Mapepire see when the server connects? Ravi admitted his first test had used his own profile. Farhan said the server would get its own profile before it touched DEV again, and lent it `AIREAD`, the read-only profile from Unit 1, in the meantime; the security section of this unit is where he creates the real one. Then they chose a transport. For Ravi alone, launched by his editor, stdio fit, with the connection details in a local `.env` file. For the shared server the team wanted later, Streamable HTTP on a small Linux box would give everyone one endpoint, and Meena noted that the same YAML file would serve both."
+        ],
+        "flow": [
+          "Host: VS Code on Ravi's laptop holds the chat and one client per server",
+          "Client: the MCP client inside VS Code keeps one line open to IBM's server",
+          "Server: IBM's Node.js program, started with npx, runs beside the host for now",
+          "Adapter: Mapepire on DEV, port 8076, takes the SQL as one IBM i profile",
+          "Choice: stdio for Ravi alone; Streamable HTTP later for the shared server"
+        ],
+        "flowLabel": "Meridian's MCP map, left to right"
+      },
       "links": [
         {
           "label": "MCP4i Lesson 2: MCP architecture",
@@ -85,6 +132,7 @@
       "id": "tools-resources-prompts",
       "heading": "Tools, resources and prompts on IBM i",
       "summary": "Tools act, resources supply read-only context, and prompts package reusable workflows that the user picks.",
+      "plain": "In a kitchen, a tool is a knife the cook may pick up, a resource is the recipe card pinned on the wall, and a prompt is the order slip the customer hands in; somebody different decides when each is used. On an IBM i server, the model proposes a tool such as `get_order_status`, the host attaches a resource such as the DDL for `ORDERS`, and the user picks a prompt such as explain program dependencies. None of the three carries authority of its own.",
       "paragraphs": [
         "A server can offer three kinds of capability, and the difference that matters is who decides when each one is used. A tool is an operation the model may propose, such as `get_job_status` for job 123456/DEMOUSER/NIGHTLY, or a call to a stored procedure such as GETORDSTS. The spec calls tools model-controlled: the model chooses when to ask, the host sends the call, and the spec says a person should always be able to deny it. Name tools verb_object, as MCP4i's Phase 1 catalog does with `get_job_status`, `list_objects` and `get_job_log`; IBM's tool-builder skill asks for the same verb-first snake_case.",
         "A resource is context the application chooses to read. Think of the SQL DDL for APPLIB/ORDERS produced by QSYS2.GENERATE_SQL, or your shop's coding standards on the IFS, offered under a URI such as `ibmi://dev/ddl/APPLIB/ORDERS`. The spec calls resources application-driven: the host decides whether to show them in a picker, attach them automatically or let the model choose. Resources are one way to deliver the retrieved knowledge discussed in [Unit 4](/ai-for-ibm-i/skills-and-knowledge/).",
@@ -94,6 +142,23 @@
       "code": "Primitive  Example                                Who decides when it is used\nTool       get_job_status(job_name)               the model may propose it\nResource   ibmi://dev/ddl/APPLIB/ORDERS           the app chooses to read it\nPrompt     explain_program_dependencies(program)  the user picks it",
       "codeLabel": "Text · the three primitives on one IBM i server",
       "codeNote": "The names and the ibmi:// URI are examples, not installed features. The spec allows custom URI schemes, so a scheme of your own is fine on your own server.",
+      "diagram": {
+        "type": "lanes",
+        "label": "Who decides, for each primitive at Meridian",
+        "caption": "Three primitives, three deciders, one rule: each of them is a data path that the server must still check.",
+        "nodes": [
+          "Tool get_order_status: the model proposes, the host shows it, a person can deny it",
+          "Resource ibmi://dev/ddl/TESTLIB/ORDERS: the host attaches it while Asha edits ORD100R",
+          "Prompt explain_program_dependencies: Asha picks it; it runs no tool by itself"
+        ]
+      },
+      "caseStudy": {
+        "label": "At Meridian: sorting the shop's work into three piles",
+        "paragraphs": [
+          "With the map agreed, the team emptied their Unit 3 and Unit 4 work onto the table and sorted it. `get_order_status` is an action the model may propose, so it is a tool, named verb_object like MCP4i's `get_job_status`. The SQL DDL for `ORDERS`, which the team produced when they converted the DDS, is context the host should attach whenever someone works on `ORD100R`, so it is a resource, offered as `ibmi://dev/ddl/TESTLIB/ORDERS`. Asha's prompt library, the role line and the indicator 99 rule, becomes a prompt that a user picks as a slash command. Nobody has to call anything to read it.",
+          "Farhan read the resource idea twice and raised a hand. A resource that returns DDL for any library a client names is a data path, the same as a tool. He asked Ravi to serve only library names from a fixed list, `TESTLIB` alone for now, and to treat the profile's authority as the second check behind it, not the only one. Then Asha remembered the `ORDHDR` customer note from Unit 1, the one that read like an order to the assistant. If `get_order_status` ever returned a notes field, that text would land in front of the model. Data, not instructions, she wrote on the whiteboard, and underlined it for resources and prompts too."
+        ]
+      },
       "links": [
         {
           "label": "Resources (MCP spec 2026-07-28)",
@@ -113,6 +178,7 @@
       "id": "spec-2026-07-28",
       "heading": "The current spec: stateless MCP (2026-07-28)",
       "summary": "No initialize handshake or sessions: every request carries its own version, and servers answer server/discover.",
+      "plain": "A legacy MCP conversation was like checking into a hotel: you registered at the desk, got a room key and showed it at every door. The current spec is like a postcard: every message carries its own address and stamp, so no desk and no key are needed. For a server beside IBM i that means nothing to remember between calls and nothing to lose when the server restarts. The price is care with labels, because a host and a server must speak the same revision.",
       "paragraphs": [
         "MCP revisions are named by date, and those up to and including 2025-11-25 are now called legacy. In a legacy revision, a client opened with an `initialize` request, the server answered with its version and capabilities, the client confirmed with `notifications/initialized`, and over HTTP the server could issue an `Mcp-Session-Id` that every later request had to carry. The current revision, 2026-07-28, removes all of that: no handshake, no protocol-level sessions and no `ping`.",
         "Instead, every request stands alone. Each one carries its protocol version and the client's capabilities in its `_meta` field, under the keys `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities`, and clients should identify themselves there too. Over Streamable HTTP, headers mirror the body so that gateways can route a request without parsing it: `MCP-Protocol-Version`, which must match the version in `_meta`, plus `Mcp-Method`, and `Mcp-Name` for `tools/call`, `resources/read` and `prompts/get`. Every result now carries a required `resultType`, normally `complete`.",
@@ -141,6 +207,21 @@
         },
         "note": "Left: after this request a legacy client sends notifications/initialized and, if the server issued an Mcp-Session-Id, sends it on every later request. Right: no handshake and no session. The MCP-Protocol-Version header must match the version in _meta, or the server answers 400 with a HeaderMismatch error."
       },
+      "caseStudy": {
+        "label": "At Meridian: the handshake that was not there",
+        "paragraphs": [
+          "Ravi's first notes on MCP came from the learn-ibmi MCP4i blog, and they began with an `initialize` request carrying `protocolVersion` 2025-11-25. Following MCP4i's lessons, he had built a small mock server on fictional data the same way, so it spoke only that legacy handshake. His new host spoke only 2026-07-28. When he pointed the host at his mock, it sent a self-contained `tools/call` with the version in `_meta`, and the mock did not understand it. Nothing ran. He read the compatibility matrix and found his case on it: a modern-only client fails against a legacy-only server. IBM's server 0.7.0 spoke both eras, which is why his first test against it had worked.",
+          "Asha asked what stateless meant for a server that sits beside the nightly run. Ravi explained: no `initialize`, no `Mcp-Session-Id`, no `ping`; each request carries its version and client capabilities in `_meta`, and over HTTP the `MCP-Protocol-Version` header must match the body. If the server is restarted between two calls, the next request simply works, because there was never a session to lose. Meena liked that for operations. Asha added a house rule to the prompt library: every snippet, configuration and blog example at Meridian gets a spec version label, the way every source member gets a change comment."
+        ],
+        "flow": [
+          "Notes: Ravi's old example opens with initialize and protocolVersion 2025-11-25",
+          "Test: his modern-only host sends one self-contained tools/call to his legacy mock",
+          "Result: the mock does not understand it; nothing runs",
+          "Matrix: modern-only client against legacy-only server fails; dual-era bridges them",
+          "Rule: Asha labels every snippet with the spec revision it was written for"
+        ],
+        "flowLabel": "How Meridian learned to label versions"
+      },
       "links": [
         {
           "label": "Streamable HTTP transport (MCP spec 2026-07-28)",
@@ -160,6 +241,7 @@
       "id": "ibm-i-mcp-server",
       "heading": "IBM's IBM i MCP Server: SQL tools in YAML",
       "summary": "IBM's open-source server turns reviewed SQL statements in YAML into tools and runs them through Mapepire.",
+      "plain": "IBM's IBM i MCP Server is like a vending machine loaded by a supervisor: the buttons are tools, each button runs one reviewed SQL statement written in a YAML file, and the model only presses buttons and fills in the blanks. The machine refuses to load a shelf with a wrong label or a missing value, and every shelf is read-only unless the supervisor says otherwise. On IBM i, the supervisor's keys are the user profile, and they still decide which rooms the machine can reach.",
       "paragraphs": [
         "IBM's IBM i MCP Server is an open-source (Apache 2.0) Node.js server, published on npm as `@ibm/ibmi-mcp-server`. Wherever it runs, it needs Node.js 22.17 or later; on the IBM i side it needs Mapepire, which listens on port 8076 by default. You start it with `npx`, choose `--transport stdio` (the default) or `--transport http`, and point `--tools` at a YAML file. In HTTP mode it serves MCP at `http://localhost:3010/mcp` unless you change the port.",
         "Tools are defined in YAML, not code. A file has three sections: `sources` for connections, `tools` for the SQL statements with their parameters and the description the model reads, and `toolsets` for named groups you can load together. The repository ships example files for performance, security, sys-admin and developer work. Inputs bind as named `:name` markers, so the model supplies values, never SQL text. The loader is strict: an unknown key or an environment variable that is not set stops the file from loading, and a file loads completely or not at all.",
@@ -170,6 +252,34 @@
       "code": "# tools/monitoring-dev.yaml for @ibm/ibmi-mcp-server 0.7.0\nsources:\n  dev:\n    host: ${DB2i_HOST}\n    user: ${DB2i_USER}\n    password: ${DB2i_PASS}\n    port: 8076\n    ca-file: /etc/ibmi-mcp/ca.crt   # CA that signed Mapepire's certificate\n\ntools:\n  system_activity:\n    source: dev\n    description: \"Current system activity, including active jobs and resource use. Needs *JOBCTL.\"\n    parameters: []\n    statement: |\n      SELECT * FROM TABLE(QSYS2.SYSTEM_ACTIVITY_INFO())\n    security:\n      readOnly: true\n    annotations:\n      title: \"System activity\"\n      readOnlyHint: true\n\n  get_job_log:\n    source: dev\n    description: >-\n      Up to 50 of the newest job log messages for one job: message ID, type,\n      severity, time and text. Use it to see why a job failed. Another\n      user's job needs *JOBCTL.\n    parameters:\n      - name: job_name\n        type: string\n        description: \"Qualified job name, for example 123456/DEMOUSER/NIGHTLY\"\n        required: true\n        pattern: \"^[0-9]{6}/[A-Z0-9$#@_]{1,10}/[A-Z0-9$#@_]{1,10}$\"\n    statement: |\n      SELECT MESSAGE_ID, MESSAGE_TYPE, SEVERITY, MESSAGE_TIMESTAMP, MESSAGE_TEXT\n        FROM TABLE(QSYS2.JOBLOG_INFO(JOB_NAME => :job_name)) A\n       ORDER BY ORDINAL_POSITION DESC\n       FETCH FIRST 50 ROWS ONLY\n    security:\n      readOnly: true\n    annotations:\n      title: \"Job log for one job\"\n      readOnlyHint: true\n\ntoolsets:\n  monitoring:\n    title: \"Monitoring\"\n    description: \"Read-only system and job checks\"\n    tools:\n      - system_activity\n      - get_job_log",
       "codeLabel": "YAML · two read-only tools in one toolset (IBM i MCP Server 0.7.0)",
       "codeNote": "Every key is in the 0.7.0 tool schema, which rejects unknown keys, and nothing sets readOnly: false. SYSTEM_ACTIVITY_INFO needs *JOBCTL, and JOBLOG_INFO shows another user's job log only to that user or a caller with *JOBCTL, so for a profile without *JOBCTL IBM i refuses these reads. IBM i, not the YAML, has the last word.",
+      "diagram": {
+        "type": "ladder",
+        "label": "Four gates between Ravi's YAML and a row",
+        "caption": "The first three gates live inside the server. Only the last one is IBM i security.",
+        "nodes": [
+          "Schema: every key known, or the file does not load",
+          "Environment: every ${DB2i_...} variable set, or the file does not load",
+          "Read-only rule: SELECT or WITH, unless readOnly is false on purpose",
+          "IBM i authority: the profile may read the object, or Db2 for i refuses"
+        ]
+      },
+      "caseStudy": {
+        "label": "At Meridian: the tools file that would not load",
+        "paragraphs": [
+          "Ravi copied IBM's monitoring example into `tools/meridian-dev.yaml` and wrote `get_order_status` the Unit 5 way: `CALL APPLIB.GETORDSTS(:ordno)`. The server refused the whole file. The statement was not a SELECT or a WITH, and `security.readOnly` defaults to true, so the loader stopped. He could have set `readOnly: false`, but Asha pointed out that the answer is one column of `ORDERS`, the same `ORDSTAT` that `GETORDSTS` returns. He rewrote the tool as a SELECT of `ORDNO` and `ORDSTAT` from `TESTLIB.ORDERS`, bound the value as a `:ordno` marker with a digits-only pattern, and the file loaded.",
+          "Two more refusals taught him the loader's character. A typo, `parameter` instead of `parameters`, was an unknown key, and the file did not load at all. A shell without `DB2i_PASS` set was a missing environment variable, and again nothing loaded. Meena read the description field, because that is the text the model reads, and rewrote it to promise exactly one row and no notes. Then Ravi asked the host for the status of order 4711 in `APPLIB`. Mapepire answered with a not-authorized error: `AIREAD`, the profile on loan, could read `TESTLIB` but not `APPLIB`. The YAML had said read-only; IBM i said no. That order is the point."
+        ],
+        "flow": [
+          "Draft: get_order_status as CALL GETORDSTS; readOnly defaults to true, file refused",
+          "Rewrite: one SELECT on TESTLIB.ORDERS with a bound :ordno marker; file loads",
+          "Typo: parameter instead of parameters is an unknown key; nothing loads",
+          "Env: DB2i_PASS missing in the shell; nothing loads until it is set",
+          "Test: APPLIB read refused by IBM i; the profile, not the YAML, had the last word"
+        ],
+        "flowLabel": "Ravi's tools file, refusal by refusal",
+        "code": "tools:\n  get_order_status:\n    source: dev\n    description: \"Status of one Meridian order by order number. Returns one row, no notes.\"\n    parameters:\n      - name: ordno\n        type: string\n        required: true\n        pattern: \"^[0-9]{1,7}$\"\n    statement: SELECT ORDNO, ORDSTAT FROM TESTLIB.ORDERS WHERE ORDNO = :ordno\n    security:\n      readOnly: true",
+        "codeLabel": "YAML · Meridian's first order tool for IBM's server (sources section omitted)"
+      },
       "links": [
         {
           "label": "IBM i MCP Server 0.7.0 release notes",
@@ -189,6 +299,7 @@
       "id": "mcp4i-and-mcplib",
       "heading": "MCP4i and MCPLIB: MCP written in RPGLE",
       "summary": "MCP4i teaches MCP with an RPGLE CGI server; MCPLIB, still in development, extends it to many servers.",
+      "plain": "Three projects share the letters MCP the way three shops on one street share a name. MCP4i is a classroom with a model built in RPG: ten lessons and a CGI server you study and trial on DEV. MCPLIB is that classroom's bigger building, still under construction. IBM's IBM i MCP Server is a different shop run by IBM, written in Node.js with SQL tools in YAML, so on IBM i say which one you mean before you write a ticket.",
       "paragraphs": [
         "MCP4i, from iNewTech under the MIT license, is a learning bootcamp: ten lessons that take an IBM i developer from \"why MCP?\" through tool contracts, a first mock server, connecting safely, guarded SQL, and jobs and logs, to operating a server. Its `rpgle-mcp-server` folder holds an MCP server written in ILE RPG. IBM HTTP Server for i receives `POST /mcp` and calls the program as CGI for each request, and the program reads the JSON-RPC fields with the Db2 for i JSON_VALUE function. Submitting the program with SBMJOB does not create a listener; the HTTP server owns the socket.",
         "The server registers two read-only tools, `get_system_info` and `get_library_list`, each in its own bound RPG module, and both take no arguments. Adding a tool means a new module with a metadata procedure and a handler, matching prototypes, one entry in the tool registry and one WHEN in the router; the HTTP and JSON-RPC code stays untouched. The router below shows the pattern in both forms. A known name runs its handler, and an unknown name leaves the result empty, so the caller answers with JSON-RPC error -32602 \"Unknown tool\", the error the MCP spec gives for an unknown tool.",
@@ -218,6 +329,15 @@
         ],
         "caption": "Say which one you mean. They are not versions of each other."
       },
+      "caseStudy": {
+        "label": "At Meridian: Asha reads the RPG way",
+        "paragraphs": [
+          "Asha had watched Ravi's YAML with respect and some distance. She wanted to see MCP in the language she has written for twenty years, so she read the MCP4i lessons and opened the `rpgle-mcp-server` source. She found a shape she knew: IBM HTTP Server for i receives `POST /mcp`, calls the RPG program as CGI, and the program reads the JSON-RPC fields with `JSON_VALUE`. She sketched `get_order_status` as a new module, a metadata procedure, a handler, one registry entry and one `WHEN` in the router, and noticed that an unknown name leaves the result empty so the caller answers error -32602.",
+          "Farhan read the repository notes with her. The source had not yet been compiled on a real partition, the sample HTTP instance listened on loopback only, and the server spoke the legacy 2025-11-25 handshake, the same one Ravi's mock had spoken. They agreed it was code to study in `TESTLIB` on DEV, not a shared server. Meena then asked whether MCPLIB was the IBM product. Ravi drew the three-name picture: MCP4i the bootcamp, MCPLIB its multi-server app still in development with commands like `CRTMCPSRV`, and IBM's server a different thing entirely. Meridian's shared tools stay on IBM's server for now, and every ticket names which of the three it means."
+        ],
+        "code": "// Asha's sketch: one more tool name in the MCP4i router\nselect;\n  when requestedTool = 'get_system_info';\n    toolResult = runSysInfoTool();\n  when requestedTool = 'get_library_list';\n    toolResult = runLibListTool();\n  when requestedTool = 'get_order_status';\n    toolResult = runOrderStatusTool();   // new module, same pattern\n  other;\n    toolResult = '';   // caller answers -32602 Unknown tool\nendsl;",
+        "codeLabel": "RPGLE · Asha's sketch of a new WHEN in the router"
+      },
       "links": [
         {
           "label": "MCP4i repository (MIT)",
@@ -233,6 +353,7 @@
       "id": "mcp-security-checklist",
       "heading": "MCP security checklist for IBM i",
       "summary": "A dedicated low-authority profile, verified TLS, trusted servers and human approval keep MCP from becoming a back door.",
+      "plain": "Before you give a new contractor a badge, you decide which doors it opens; you do not hand over the master key and hope. An MCP server is a new contractor signing on to IBM i, so Farhan's checklist gives it a badge of its own, `MCPREAD`, with no special authorities and access only to what its tools read. It also checks the TLS path, keeps secrets out of files and keeps a person approving every change. Read-only flags in YAML are a sign on the door; object authority is the lock.",
       "paragraphs": [
         "An MCP server is a new way into IBM i, so treat it like any other connection that signs on: decide the profile first. Give the server its own profile for `DB2i_USER`, such as MCPREAD: user class *USER, no special authorities (certainly no *ALLOBJ or *SECADM), no powerful group profile or supplemental groups, and object authority only to what its tools read. *PUBLIC authority applies to it too, so check what *PUBLIC can reach. Some read-only services ask for more: SYSTEM_ACTIVITY_INFO needs *JOBCTL, and *JOBCTL also lets a profile change job priorities and end jobs before they finish. Grant it on purpose, with a note saying why, or leave that tool out.",
         "LMTCPB(*YES) helps, but it is not a fence around data. It stops the profile changing its initial program, initial menu and current library, and it limits commands entered from a command line, the Command Entry display, FTP, REXEC or the QCAPCMD API. SQL over a database connection is not on that list, so object authority still decides what the server can read. If you use the IBM server's built-in IBM i sign-on, each person's SQL runs as their own profile instead of a shared one, and by default profiles with *ALLOBJ or *SECADM cannot sign on; the same authority rules then apply to everyone who signs in.",
@@ -258,6 +379,35 @@
         "title": "The profile is the boundary, not the YAML",
         "text": "security.readOnly is a check inside the MCP server, and readOnlyHint is only a hint to the client; neither is IBM i security. What an IBM i MCP server can actually touch is set by the profile it runs as (the one in DB2i_USER, or each person who signs on through the built-in IBM i sign-on), its groups, *PUBLIC and object authority. With *AUTFAIL auditing on, QAUDJRN records the attempts IBM i refused."
       },
+      "diagram": {
+        "type": "ladder",
+        "label": "Meridian's rollout ladder",
+        "caption": "Each rung needs the one below it. Nothing points at PROD until the checklist has been run on DEV.",
+        "nodes": [
+          "Mock: an MCP4i Lesson 4 style server on fictional data, no IBM i connection",
+          "DEV: IBM's server as MCPREAD, TESTLIB only, TLS verified, *AUTFAIL on",
+          "Review: checklist run again, QAUDJRN read, every tool definition re-read",
+          "PROD: not yet; only after Meena signs, and never first"
+        ]
+      },
+      "caseStudy": {
+        "label": "At Meridian: Farhan's badge for the server",
+        "paragraphs": [
+          "Farhan created `MCPREAD` the way he creates every service profile: user class *USER, no special authorities, no group profile, `LMTCPB(*YES)`, and *USE on `TESTLIB/ORDERS` and nothing else. He ran the `QSYS2.USER_INFO` check from this unit as the security administrator and pasted the row into the change record. Ravi asked for `system_activity` too. Farhan read that `SYSTEM_ACTIVITY_INFO` needs *JOBCTL, and that *JOBCTL can also end jobs, and left the tool out rather than grant it without a reason. When Ravi wondered whether `LMTCPB(*YES)` made the data safe, Farhan said it limits command lines, not SQL.",
+          "Then the path and the secrets. TLS to Mapepire with the CA file named in `DB2i_CA_FILE` and `ca-file`, not the check switched off. The `.env` file in Ravi's home directory, listed in `.gitignore`, the password nowhere else, and `AIREAD` replaced by `MCPREAD` in it. The server version pinned to 0.7.0 in the start command. `--execute-sql` off. Farhan confirmed *AUTFAIL auditing was already on and showed Ravi the `QAUDJRN` entry for `AIREAD`'s refused `APPLIB` read earlier in the week; the boundary had already worked once. Meena signed a staged rollout: a mock server on fictional data, then DEV as `MCPREAD`, with PROD not on the plan until the team had run the checklist again.",
+          "The last line of Meena's note went back to Unit 1. AI proposes, Meridian verifies: a person approves any tool that changes state before it runs, and someone checks the result after. The compile companion keeps its approve button, and only a DEV toolset carries it. The checklist is not a form to file once; it is the door the server walks through every time it connects."
+        ],
+        "flow": [
+          "Profile: CRTUSRPRF MCPREAD, class *USER, no special authorities, LMTCPB(*YES)",
+          "Authority: *USE on TESTLIB/ORDERS only; *PUBLIC checked; *JOBCTL left out",
+          "Path and secrets: TLS CA file named, .env out of Git, version pinned, execute_sql off",
+          "Audit: *AUTFAIL on; QAUDJRN already holds AIREAD's refused APPLIB read",
+          "Rollout: mock on fictional data, then DEV as MCPREAD; PROD not yet"
+        ],
+        "flowLabel": "Farhan's checklist, in the order he ran it",
+        "code": "/* Farhan's badge for the MCP server; password set afterward with CHGUSRPRF, never in Git */\nCRTUSRPRF USRPRF(MCPREAD) PASSWORD(*NONE) USRCLS(*USER) +\n          SPCAUT(*NONE) LMTCPB(*YES) GRPPRF(*NONE) +\n          TEXT('Meridian MCP server, read only')\nGRTOBJAUT OBJ(TESTLIB/ORDERS) OBJTYPE(*FILE) +\n          USER(MCPREAD) AUT(*USE)",
+        "codeLabel": "CL · create the server's badge and open one door"
+      },
       "links": [
         {
           "label": "Security best practices (MCP docs)",
@@ -274,6 +424,21 @@
       ]
     }
   ],
+  "caseStudy": {
+    "title": "Sharing the tools over MCP",
+    "paragraphs": [
+      "Meridian Parts, a fictional distributor, ended Unit 5 with two tools it trusted: `get_order_status`, which answers one order's status through `GETORDSTS`, and the compile companion that builds one member into `TESTLIB` after a person approves. The trouble was that Asha and Ravi had each wired both tools into a different editor, so every fix had to be made twice and the two agents drifted apart.",
+      "In this unit the team publishes those tools once, over MCP. Ravi draws the map of hosts, clients and servers for Meridian's setup, the team sorts its work into tools, resources and prompts, Ravi learns why version labels matter, writes the YAML for IBM's IBM i MCP Server, and Asha reads the RPGLE way in MCP4i. Farhan closes the unit with the checklist that runs before anything points at PROD."
+    ],
+    "facts": [
+      "Shop: Meridian Parts, a fictional distributor",
+      "Tools to share: get_order_status (GETORDSTS) and the compile companion from Unit 5",
+      "Server: IBM's IBM i MCP Server 0.7.0, started with npx, reaching DEV through Mapepire",
+      "Profiles: AIREAD on loan for the first tests, then MCPREAD, class *USER, no special authorities, TESTLIB only",
+      "Partitions: DEV first; PROD is not on the plan yet",
+      "Cast: Ravi builds, Asha reviews, Meena signs, Farhan guards"
+    ]
+  },
   "tryIt": {
     "title": "Design one read-only MCP tool on paper",
     "steps": [

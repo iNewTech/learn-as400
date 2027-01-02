@@ -61,8 +61,10 @@ test('Part 1 has 47 quiz slots, two variants each, with ids unique across units'
 
 // Fields the unit page, the static generator and the quiz render (AiUnit in app/ai-track/types.ts).
 const FIELDS = {
-  unit: ['id', 'intro', 'outcomes', 'takeaways', 'sections', 'tryIt', 'references', 'goDeeper', 'hinglish', 'revision', 'quiz'],
-  section: ['id', 'heading', 'summary', 'paragraphs', 'bullets', 'callout', 'code', 'codeLabel', 'codeNote', 'compare', 'flow', 'flowLabel', 'diagram', 'ibmiLens', 'links'],
+  unit: ['id', 'intro', 'outcomes', 'takeaways', 'sections', 'caseStudy', 'tryIt', 'references', 'goDeeper', 'hinglish', 'revision', 'quiz'],
+  unitCaseStudy: ['title', 'paragraphs', 'facts'],
+  section: ['id', 'heading', 'summary', 'plain', 'paragraphs', 'bullets', 'callout', 'code', 'codeLabel', 'codeNote', 'compare', 'flow', 'flowLabel', 'diagram', 'ibmiLens', 'caseStudy', 'links'],
+  sectionCaseStudy: ['label', 'paragraphs', 'flow', 'flowLabel', 'code', 'codeLabel'],
   callout: ['label', 'text'],
   ibmiLens: ['title', 'text'],
   compare: ['label', 'left', 'right', 'note'],
@@ -86,6 +88,7 @@ test('unit files hold only fields the readers render, and no answer fields anywh
   };
   for (const { meta, unit } of units) {
     only(unit, 'unit', meta.id);
+    if (unit.caseStudy) only(unit.caseStudy, 'unitCaseStudy', `${meta.id}.caseStudy`);
     only(unit.tryIt, 'tryIt', `${meta.id}.tryIt`);
     only(unit.revision, 'revision', `${meta.id}.revision`);
     if (unit.revision.example) only(unit.revision.example, 'example', `${meta.id}.revision.example`);
@@ -101,6 +104,7 @@ test('unit files hold only fields the readers render, and no answer fields anywh
       only(section, 'section', where);
       if (section.callout) only(section.callout, 'callout', `${where}.callout`);
       if (section.ibmiLens) only(section.ibmiLens, 'ibmiLens', `${where}.ibmiLens`);
+      if (section.caseStudy) only(section.caseStudy, 'sectionCaseStudy', `${where}.caseStudy`);
       if (section.diagram) only(section.diagram, 'diagram', `${where}.diagram`);
       if (section.compare) {
         only(section.compare, 'compare', `${where}.compare`);
@@ -122,6 +126,18 @@ test('unit files hold only fields the readers render, and no answer fields anywh
     visit(unit, '');
   }
   assert.deepEqual(problems, [], `Unit file field problems:${problemList(problems)}`);
+});
+
+test('every published unit follows one case study through every section, in plain words', () => {
+  const problems = [];
+  for (const { meta, unit } of units) {
+    if (!unit.caseStudy) problems.push(`${meta.id}: no unit-level caseStudy`);
+    for (const section of unit.sections) {
+      if (!section.plain) problems.push(`${meta.id}/${section.id}: no "In plain words" text`);
+      if (!section.caseStudy) problems.push(`${meta.id}/${section.id}: no case study panel`);
+    }
+  }
+  assert.deepEqual(problems, [], `Case study coverage:${problemList(problems)}`);
 });
 
 test('manifest, content and the generated trackCatalog agree', { skip: !existsSync(encFile) && 'netlify/lib/ai-answers.enc.mjs is not generated yet' }, async () => {

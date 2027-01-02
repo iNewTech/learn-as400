@@ -29,7 +29,7 @@ export const trackCatalog = {
       "title": "The new AI paradigm: what it means for IBM i shops and developers",
       "shortTitle": "The new AI paradigm",
       "level": "Easy",
-      "minutes": 12,
+      "minutes": 29,
       "badge": {
         "name": "Basic IBM i AI Knowledge",
         "shortLabel": "Basic AI",
@@ -86,7 +86,7 @@ export const trackCatalog = {
       "title": "Generative AI, basics to intermediate, for IBM i developers",
       "shortTitle": "Generative AI",
       "level": "Easy",
-      "minutes": 15,
+      "minutes": 33,
       "badge": {
         "name": "Generative AI Foundations",
         "shortLabel": "Gen AI",
@@ -183,7 +183,7 @@ export const trackCatalog = {
       "title": "Prompting well for RPG, CL, SQL and DDS",
       "shortTitle": "Prompting",
       "level": "Intermediate",
-      "minutes": 14,
+      "minutes": 34,
       "badge": {
         "name": "Prompt Engineering",
         "shortLabel": "Prompting",
@@ -264,7 +264,7 @@ export const trackCatalog = {
       "title": "Skills files and knowledge: AGENTS.md, SKILL.md, context and RAG",
       "shortTitle": "Skills and knowledge",
       "level": "Intermediate",
-      "minutes": 15,
+      "minutes": 38,
       "badge": {
         "name": "Skills and Context",
         "shortLabel": "Skills",
@@ -345,7 +345,7 @@ export const trackCatalog = {
       "title": "Tools and function calling: the IBM i interfaces an agent can call",
       "shortTitle": "Tools",
       "level": "Intermediate",
-      "minutes": 13,
+      "minutes": 35,
       "badge": {
         "name": "Tool Calling",
         "shortLabel": "Tool calling",
@@ -410,7 +410,7 @@ export const trackCatalog = {
       "title": "MCP for IBM i engineers",
       "shortTitle": "MCP",
       "level": "Advanced",
-      "minutes": 15,
+      "minutes": 35,
       "badge": {
         "name": "MCP",
         "shortLabel": "MCP",

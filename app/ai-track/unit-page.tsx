@@ -236,6 +236,14 @@ function UnitSection({ section, index }: { section: AiSection; index: number }) 
       <p className="blog-section-summary">
         <AiText text={section.summary} />
       </p>
+      {section.plain && (
+        <div className="ai-plain" role="note">
+          <p className="ai-plain-kicker">In plain words</p>
+          <p>
+            <AiText text={section.plain} />
+          </p>
+        </div>
+      )}
       {section.paragraphs.map((paragraph, paragraphIndex) => (
         <p key={paragraphIndex}>
           <AiText text={paragraph} />
@@ -269,6 +277,19 @@ function UnitSection({ section, index }: { section: AiSection; index: number }) 
           <p>
             <AiText text={section.ibmiLens.text} />
           </p>
+        </div>
+      )}
+      {section.caseStudy && (
+        <div className="ai-case" role="note">
+          <p className="ai-case-kicker">Case study</p>
+          <strong>{section.caseStudy.label}</strong>
+          {section.caseStudy.paragraphs.map((paragraph, paragraphIndex) => (
+            <p key={paragraphIndex}>
+              <AiText text={paragraph} />
+            </p>
+          ))}
+          {section.caseStudy.code && <BlogCode code={section.caseStudy.code} label={section.caseStudy.codeLabel} />}
+          {section.caseStudy.flow && <AiDiagram flow={section.caseStudy.flow} flowLabel={section.caseStudy.flowLabel} />}
         </div>
       )}
       {section.links && section.links.length > 0 && (
@@ -355,6 +376,27 @@ export function UnitPage({ unit, meta, sectionId }: { unit: AiUnit; meta: AiMani
       <div className="ai-intro">
         <AiParagraphs text={unit.intro} />
       </div>
+
+      {unit.caseStudy && (
+        <section className="ai-case-intro" aria-labelledby="case-study">
+          <p className="ai-kicker">Case study · follow it through every section</p>
+          <h2 id="case-study" tabIndex={-1}>
+            {unit.caseStudy.title}
+          </h2>
+          {unit.caseStudy.paragraphs.map((paragraph, index) => (
+            <p key={index}>
+              <AiText text={paragraph} />
+            </p>
+          ))}
+          <ul className="ai-case-facts">
+            {unit.caseStudy.facts.map((fact, index) => (
+              <li key={index}>
+                <AiText text={fact} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {unit.sections.map((section, index) => (
         <UnitSection key={section.id} section={section} index={index} />
