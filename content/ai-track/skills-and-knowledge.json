@@ -612,23 +612,23 @@
         "variants": [
           {
             "id": "skills-and-knowledge-q5a",
-            "question": "IBM's ibmi-mcp-tool-builder skill says to bind every input with a :param_name marker and never splice values into the SQL text. What is the main reason?",
+            "question": "While testing a new YAML tool for the IBM i MCP Server, the agent drafts an UPDATE against ORDERS in TESTLIB to fix a few test rows. Following IBM's ibmi-mcp-tool-builder skill, what should happen to that statement?",
             "options": [
-              "Bound values always make Db2 for i return rows faster than literals",
-              "Bound values stay data, so text like ' OR 1=1 cannot alter the SQL",
-              "The YAML file would not parse if a literal value appeared in it",
-              "Markers let the model pick a different table name safely at run time"
+              "It runs, since TESTLIB is the development library and not production",
+              "It gets a FETCH FIRST row cap added and then runs",
+              "It is rewritten as a SELECT so it can run without anyone being asked",
+              "It is shown to the user, who decides, instead of being run"
             ]
           },
           {
             "id": "skills-and-knowledge-q5b",
-            "question": "A tool builds its SQL as shown. The model fills job_name with text it read from a message in a job log. What is the right fix?",
+            "question": "A tool builds its SQL as shown. The model fills job_name from text it has read, such as a message in a job log, and a reviewer has approved the SQL text. Why does IBM's tool-builder skill still reject this design?",
             "code": "statement = (\"SELECT MESSAGE_ID, MESSAGE_TEXT \"\n             \"FROM TABLE(QSYS2.JOBLOG_INFO('\" + job_name + \"')) J\")",
             "options": [
-              "Strip all quote characters from job_name, then keep building the text",
-              "Tell the model in the prompt to pass only well-formed job names",
-              "Use a fixed statement with JOB_NAME => :job_name and bind the value",
-              "Move the same string building into a stored procedure on IBM i"
+              "Text the model read becomes part of the statement, so what runs is not the reviewed SQL",
+              "String building makes Db2 for i reparse the statement on every call, which the skill forbids for speed",
+              "The model may name a job that does not exist, and a bound marker would stop that from happening",
+              "JOBLOG_INFO accepts only bound parameters, so a literal job name always fails with an error"
             ]
           }
         ]

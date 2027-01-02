@@ -472,24 +472,24 @@
         "variants": [
           {
             "id": "new-ai-paradigm-q3a",
-            "question": "In the fixed-format example, CHAIN puts indicator 99 in the 'not found' position (columns 71-72), and the next line tests *IN99 = *ON. Every option below is followed by the same not-found branch (msg = 'NOT FOUND'). Which fully free version keeps the same behavior?",
+            "question": "An AI assistant converted this fixed-format CHAIN, with indicator 99 in the not-found position, to fully free. Before you accept its output, what is the most important thing to check?",
             "code": "     C     ORDNO         CHAIN     ORDERS                             99\n     C     *IN99         IFEQ      *ON",
             "options": [
-              "chain ordNo ORDERS; if %found(ORDERS);",
-              "chain ordNo ORDERS; if %eof(ORDERS);",
-              "setll ordNo ORDERS; if %equal(ORDERS);",
-              "chain ordNo ORDERS; *in99 = not %found(ORDERS); if *in99;"
+              "That the new member compiles in TESTLIB with no errors, which proves the lookup still behaves as before.",
+              "That *IN99 is still set after the lookup, or that every later use of it has been proven unused.",
+              "That the assistant states in its reply that it preserved the original logic of the CHAIN.",
+              "That the assistant converted the whole member in one pass, so no fixed-format lines are left behind."
             ]
           },
           {
             "id": "new-ai-paradigm-q3b",
-            "question": "An AI converted the fixed-format lookup shown to fully free. The order-entry display file still shows 'Order not found' only when indicator 99 is on. What is wrong with the conversion?",
+            "question": "An AI converted the fixed-format lookup shown to fully free. It compiles cleanly in TESTLIB, yet the ORD100D display file, which shows 'Order not found' only when indicator 99 is on, now shows a blank. What does this tell you about AI-converted RPG?",
             "code": "Fixed format (original):\n     C     ORDNO         CHAIN     ORDERS                             99\n     C     *IN99         IFEQ      *ON\n     C                   MOVEL(P)  'NOT FOUND'   MSG\n     C                   ENDIF\n\nFully free (AI conversion):\nchain ordNo ORDERS;\nif not %found(ORDERS);\n  msg = 'NOT FOUND';\nendif;",
             "options": [
-              "The test is right, but nothing sets *IN99 now, so the screen ignores the lookup result.",
-              "Nothing: not %found matches the old test, so the screen behaves exactly as it did before.",
-              "The test is flipped, because 99 in columns 71-72 of CHAIN means that a record was found.",
-              "CHAIN is not allowed in fully free RPG, so this converted member will no longer compile."
+              "The model kept each line's logic but lost meaning held in another object, which no compile sees.",
+              "Fully free RPG cannot set numbered indicators, so the display file has to be rewritten as well.",
+              "The model has seen too little RPG to know that CHAIN exists in fully free form, so it guessed.",
+              "The compiler would have flagged the dropped indicator if the member had been built on PROD instead."
             ]
           }
         ]
@@ -500,12 +500,12 @@
         "variants": [
           {
             "id": "new-ai-paradigm-q4a",
-            "question": "An AI tool converts a 3,000-line fixed-format member to fully free. What should you do before accepting it?",
+            "question": "Ravi asks an AI tool to convert the 3,000-line ORD100R to fully free. Which request follows the verify-first loop?",
             "options": [
-              "Accept it once it compiles cleanly in TESTLIB, because a clean compile proves the logic is unchanged.",
-              "Ask the same AI tool whether its conversion is correct, and accept the member if it says yes.",
-              "Compile it in a test library, compare old and new on the same test data, and review indicators and *INLR.",
-              "Promote it to production in a quiet window, then watch the job log closely for any new errors."
+              "Convert the whole member in one pass and keep going round until it compiles in TESTLIB with no new warnings.",
+              "Convert the whole member, then review your own conversion carefully and tell me whether any logic changed.",
+              "Convert only the order lookup, keep indicator 99 and *INLR unchanged, and list each indicator you set.",
+              "Convert the whole member and promote it to APPLIB as soon as the compile in TESTLIB shows no errors at all."
             ]
           },
           {
